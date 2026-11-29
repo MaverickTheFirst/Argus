@@ -44,7 +44,8 @@ with it is detected. Pure Python 3, no dependencies.
 - Linux or another Unix-like system. Argus uses Unix file ownership and
   permission details; see [Windows](#windows) for what carries over there.
 
-There is nothing to install: copy `argus.py` somewhere and run it.
+There is nothing to install: copy `argus.py` and `argus_core.py` into the same folder and
+run `argus.py`.
 
 ### Windows
 
@@ -56,8 +57,8 @@ parts do not carry over:
 - **Permission and ownership checks:** Windows does not expose Unix mode, user, and
   group, so these checks are not meaningful (at most, the read-only flag shows up).
 - **Key file protection:** the `0600` mode cannot make `argus.key` owner-only on
-  Windows, and Argus's permission warning (written for Unix) is likely to appear on
-  every run. Protect the key with NTFS permissions instead, for example with `icacls`.
+  Windows, so Argus skips its Unix permission warning there. Protect the key with NTFS
+  permissions instead, for example with `icacls`.
 - **Scheduling:** the systemd timer is Linux-only. Use Task Scheduler to run
   `argus.py check` on Windows.
 - **Tests:** the test suite assumes Unix permission behaviour, so the permission
@@ -282,7 +283,8 @@ baseline.
 
 | File | Purpose |
 |---|---|
-| `argus.py` | The tool |
+| `argus.py` | The command-line front end: commands, output, logging, exit codes |
+| `argus_core.py` | The logic: scanning, signing, comparing. It never prints or prompts, so other front ends can reuse it |
 | `test_argus.py` | The test suite |
 | `baseline.json` | Generated: the signed baseline |
 | `argus.key` | Generated: the secret HMAC key |
