@@ -1,7 +1,7 @@
-"""Widget for displaying integrity check banners, category filters, and change rows."""
+"""Modern widget for displaying integrity check banners, category filters, and change rows."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -24,7 +24,7 @@ CATEGORIES = ("All", "Modified", "Added", "Deleted", "Renamed", "Metadata", "Unr
 
 
 class ChangesWidget(QWidget):
-    """Displays status banners, category filter chips, search, and diff table for a Changes object."""
+    """Displays status hero banners, category filter chips, search, and a clean diff table."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -32,15 +32,14 @@ class ChangesWidget(QWidget):
         self._active_category = "All"
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
 
         self.banner = QFrame()
         banner_layout = QVBoxLayout(self.banner)
-        banner_layout.setContentsMargins(12, 10, 12, 10)
-        banner_layout.setSpacing(2)
+        banner_layout.setContentsMargins(16, 12, 16, 12)
+        banner_layout.setSpacing(4)
         self.banner_title = QLabel("Ready")
-        self.banner_title.setStyleSheet("font-size: 14px; font-weight: 700;")
         self.banner_detail = QLabel("Initialize a baseline or run Check Integrity to inspect your monitored directory.")
         self.banner_detail.setWordWrap(True)
         banner_layout.addWidget(self.banner_title)
@@ -56,6 +55,7 @@ class ChangesWidget(QWidget):
             btn = QPushButton(category)
             btn.setCheckable(True)
             btn.setProperty("filterChip", True)
+            btn.setCursor(Qt.PointingHandCursor)
             if category == "All":
                 btn.setChecked(True)
             btn.clicked.connect(lambda checked=False, c=category: self._set_category(c))
@@ -65,8 +65,9 @@ class ChangesWidget(QWidget):
 
         filter_row.addStretch()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Filter by path or detail...")
-        self.search_edit.setMinimumWidth(220)
+        self.search_edit.setPlaceholderText("Search path or detail...")
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.setMinimumWidth(230)
         self.search_edit.textChanged.connect(self._refresh_table)
         filter_row.addWidget(self.search_edit)
         layout.addLayout(filter_row)
@@ -74,26 +75,34 @@ class ChangesWidget(QWidget):
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["Category", "Path", "Details"])
         self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(36)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.Stretch)
         header.setSectionResizeMode(2, QHeaderView.Stretch)
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)
 
+        self._mono_font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         self.set_banner("neutral", "Ready", "Initialize a baseline or run Check Integrity to verify files.")
         self._update_chip_labels()
 
     def set_banner(self, kind, title, detail):
-        """Update the status banner style and message."""
-        fg, bg, border = BANNER_STYLES[kind]
+        """Update the hero status banner style and message."""
+        fg, bg, border, accent = BANNER_STYLES[kind]
         self.banner.setStyleSheet(
-            f"QFrame {{ background-color: {bg}; border: 1px solid {border}; border-radius: 8px; }}"
+            f"QFrame {{ background-color: {bg}; border: 1px solid {border}; "
+            f"border-left: 4px solid {accent}; border-radius: 10px; }}"
         )
-        self.banner_title.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {fg}; border: none;")
-        self.banner_detail.setStyleSheet("color: #e2e8f0; border: none;")
+        self.banner_title.setStyleSheet(
+            f"font-size: 15px; font-weight: 700; color: {fg}; border: none; background: transparent;"
+        )
+        self.banner_detail.setStyleSheet(
+            "font-size: 13px; color: #cbd5e1; border: none; background: transparent;"
+        )
         self.banner_title.setText(title)
         self.banner_detail.setText(detail)
 
@@ -165,9 +174,14 @@ class ChangesWidget(QWidget):
             cat_item.setForeground(QColor(fg_hex))
             cat_item.setBackground(QColor(bg_hex))
             cat_item.setTextAlignment(Qt.AlignCenter)
+            font = cat_item.font()
+            font.setBold(True)
+            cat_item.setFont(font)
 
             path_item = QTableWidgetItem(path_text)
+            path_item.setFont(self._mono_font)
             detail_item = QTableWidgetItem(detail_text)
+            detail_item.setForeground(QColor("#cbd5e1"))
 
             self.table.setItem(idx, 0, cat_item)
             self.table.setItem(idx, 1, path_item)

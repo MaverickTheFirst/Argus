@@ -1,12 +1,14 @@
-"""Dialogs for configuring Argus baseline initialization."""
+"""Modern modal dialog for configuring Argus baseline initialization."""
 
 import os
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -25,58 +27,96 @@ class InitBaselineDialog(QDialog):
     def __init__(self, baseline_path, key_path, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Initialize Signed Baseline")
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(580)
 
         layout = QVBoxLayout(self)
-        form = QFormLayout()
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(14)
+
+        title = QLabel("Initialize Signed Baseline")
+        title.setStyleSheet("font-size: 17px; font-weight: 700; color: #f8fafc;")
+        subtitle = QLabel("Fingerprint a trusted directory with SHA-256 and protect the snapshot with HMAC-SHA256.")
+        subtitle.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        subtitle.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        paths_card = QFrame()
+        paths_card.setObjectName("card")
+        form = QFormLayout(paths_card)
+        form.setContentsMargins(14, 14, 14, 14)
         form.setSpacing(10)
 
         self.dir_edit = QLineEdit()
         self.dir_edit.setPlaceholderText("/path/to/directory")
+        self.dir_edit.setClearButtonEnabled(True)
         dir_browse = QPushButton("Browse...")
+        dir_browse.setCursor(Qt.PointingHandCursor)
         dir_browse.clicked.connect(self._browse_directory)
-        form.addRow("Directory to monitor:", self._row(self.dir_edit, dir_browse))
+        form.addRow("Monitored Directory:", self._row(self.dir_edit, dir_browse))
 
         self.baseline_edit = QLineEdit(baseline_path)
+        self.baseline_edit.setClearButtonEnabled(True)
         base_browse = QPushButton("Browse...")
+        base_browse.setCursor(Qt.PointingHandCursor)
         base_browse.clicked.connect(self._browse_baseline)
-        form.addRow("Baseline file:", self._row(self.baseline_edit, base_browse))
+        form.addRow("Baseline File:", self._row(self.baseline_edit, base_browse))
 
         self.key_edit = QLineEdit(key_path)
+        self.key_edit.setClearButtonEnabled(True)
         key_browse = QPushButton("Browse...")
+        key_browse.setCursor(Qt.PointingHandCursor)
         key_browse.clicked.connect(self._browse_key)
-        form.addRow("HMAC key file:", self._row(self.key_edit, key_browse))
+        form.addRow("HMAC Key File:", self._row(self.key_edit, key_browse))
+        layout.addWidget(paths_card)
 
-        layout.addLayout(form)
+        excl_card = QFrame()
+        excl_card.setObjectName("card")
+        excl_layout = QVBoxLayout(excl_card)
+        excl_layout.setContentsMargins(14, 12, 14, 14)
+        excl_layout.setSpacing(8)
 
-        excl_label = QLabel("Exclusion patterns (shell wildcards matched against file/folder names):")
-        layout.addWidget(excl_label)
+        excl_label = QLabel("EXCLUSION PATTERNS (MATCHED BY FILE OR FOLDER NAME)")
+        excl_label.setObjectName("sectionHeader")
+        excl_layout.addWidget(excl_label)
 
         excl_input_row = QHBoxLayout()
+        excl_input_row.setSpacing(6)
         self.pattern_edit = QLineEdit()
-        self.pattern_edit.setPlaceholderText('e.g. *.log, .git, __pycache__')
+        self.pattern_edit.setPlaceholderText("Add pattern (e.g. *.log, .git, build)...")
+        self.pattern_edit.setClearButtonEnabled(True)
         self.pattern_edit.returnPressed.connect(self._add_pattern)
+
         add_btn = QPushButton("Add")
+        add_btn.setCursor(Qt.PointingHandCursor)
         add_btn.clicked.connect(self._add_pattern)
-        remove_btn = QPushButton("Remove Selected")
+
+        remove_btn = QPushButton("Remove")
+        remove_btn.setCursor(Qt.PointingHandCursor)
         remove_btn.clicked.connect(self._remove_selected)
+
         reset_btn = QPushButton("Reset Defaults")
+        reset_btn.setCursor(Qt.PointingHandCursor)
         reset_btn.clicked.connect(self._reset_defaults)
-        excl_input_row.addWidget(self.pattern_edit)
+
+        excl_input_row.addWidget(self.pattern_edit, 1)
         excl_input_row.addWidget(add_btn)
         excl_input_row.addWidget(remove_btn)
         excl_input_row.addWidget(reset_btn)
-        layout.addLayout(excl_input_row)
+        excl_layout.addLayout(excl_input_row)
 
         self.exclude_list = QListWidget()
-        self.exclude_list.setMaximumHeight(130)
+        self.exclude_list.setMaximumHeight(145)
         self._reset_defaults()
-        layout.addWidget(self.exclude_list)
+        excl_layout.addWidget(self.exclude_list)
+        layout.addWidget(excl_card)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         ok_btn = buttons.button(QDialogButtonBox.Ok)
         ok_btn.setText("Create Baseline")
         ok_btn.setObjectName("primaryButton")
+        ok_btn.setCursor(Qt.PointingHandCursor)
+        buttons.button(QDialogButtonBox.Cancel).setCursor(Qt.PointingHandCursor)
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -84,7 +124,8 @@ class InitBaselineDialog(QDialog):
     @staticmethod
     def _row(edit, button):
         row = QHBoxLayout()
-        row.addWidget(edit)
+        row.setSpacing(6)
+        row.addWidget(edit, 1)
         row.addWidget(button)
         return row
 

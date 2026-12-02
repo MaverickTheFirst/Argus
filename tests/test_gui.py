@@ -196,6 +196,8 @@ class TestMainWindowWorkflow(ArgusCase):
         get_app().processEvents()
 
     def test_initial_state_without_baseline(self):
+        self.assertEqual(self.win.app_title.text(), "ARGUS")
+        self.assertTrue(self.win.app_title.font().bold())
         self.assertIn("No Baseline Loaded", self.win.changes_view.banner_title.text())
         self.assertEqual(self.win.info_root.text(), "—")
 

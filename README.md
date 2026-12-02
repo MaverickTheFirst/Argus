@@ -307,7 +307,7 @@ baseline.
 | `argus/models.py` | Data classes (`Changes`, `InitResult`) |
 | `argus/exceptions.py` | Custom exceptions (`ArgusError`, `TamperError`, `RootMissingError`, `BaselineExistsError`) |
 | `argus/formatting.py` | Safe name quoting and metadata display formatting |
-| `argus/gui/` | PySide6 desktop GUI (`app.py`, `window.py`, `dialogs.py`, `changes_view.py`, `log_view.py`, `workers.py`, `audit.py`, `theme.py`) |
+| `argus/gui/` | PySide6 desktop GUI (`app.py`, `window.py`, `branding.py`, `dialogs.py`, `changes_view.py`, `log_view.py`, `workers.py`, `audit.py`, `theme.py`) |
 | `tests/` | Modular test suite covering each component, the GUI, and end-to-end CLI behavior |
 | `baseline.json` | Generated: the signed baseline |
 | `argus.key` | Generated: the secret HMAC key |

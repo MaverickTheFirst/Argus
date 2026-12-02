@@ -1,13 +1,13 @@
-"""Main desktop window for Argus file integrity monitoring."""
+"""Modern desktop main window for Argus file integrity monitoring."""
 
-import logging
 import os
 from pathlib import Path
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFileDialog,
-    QFormLayout,
-    QGroupBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -26,9 +26,11 @@ from ..keys import key_permission_warning
 from ..operations import accept_changes, compare_to_baseline, create_baseline, open_baseline
 from ..reporting import log
 from .audit import audit_session, log_changes, log_outcome
+from .branding import create_argus_icon, create_argus_pixmap
 from .changes_view import ChangesWidget
 from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
+from .theme import STATUS_PILL_STYLES
 from .workers import TaskWorker
 
 
@@ -37,105 +39,223 @@ class ArgusMainWindow(QMainWindow):
 
     def __init__(self, baseline_path="baseline.json", key_path="argus.key", log_path="argus.log", parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Argus — File Integrity Checker")
-        self.resize(980, 680)
+        self.setWindowTitle("ARGUS — File Integrity Checker")
+        self.setWindowIcon(create_argus_icon())
+        self.resize(1140, 720)
+        self.setMinimumSize(900, 580)
 
         self._worker = None
-        self._pending_update = None
 
         central = QWidget()
         self.setCentralWidget(central)
-        root_layout = QVBoxLayout(central)
-        root_layout.setContentsMargins(16, 14, 16, 12)
-        root_layout.setSpacing(10)
+        shell_layout = QVBoxLayout(central)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
 
-        root_layout.addWidget(self._build_config_group(baseline_path, key_path, log_path))
-        root_layout.addWidget(self._build_info_group())
-        root_layout.addLayout(self._build_actions_row())
+        shell_layout.addWidget(self._build_top_bar())
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(3)
         self.progress.setVisible(False)
-        root_layout.addWidget(self.progress)
+        shell_layout.addWidget(self.progress)
+
+        workspace = QWidget()
+        workspace_layout = QHBoxLayout(workspace)
+        workspace_layout.setContentsMargins(0, 0, 0, 0)
+        workspace_layout.setSpacing(0)
+
+        workspace_layout.addWidget(self._build_sidebar(baseline_path, key_path, log_path))
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(18, 16, 18, 16)
+        content_layout.setSpacing(0)
 
         self.tabs = QTabWidget()
         self.changes_view = ChangesWidget()
         self.log_view = LogViewerWidget(log_path)
         self.tabs.addTab(self.changes_view, "Integrity Check")
         self.tabs.addTab(self.log_view, "Audit Log")
-        root_layout.addWidget(self.tabs, 1)
+        content_layout.addWidget(self.tabs, 1)
 
+        workspace_layout.addWidget(content, 1)
+        shell_layout.addWidget(workspace, 1)
+
+        self._set_status_pill("neutral", "READY")
         self.statusBar().showMessage("Ready")
         self.inspect_baseline()
 
-    def _build_config_group(self, baseline_path, key_path, log_path):
-        group = QGroupBox("Workspace Files")
-        form = QFormLayout(group)
-        form.setSpacing(8)
+    def _build_top_bar(self):
+        bar = QFrame()
+        bar.setObjectName("topBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(20, 12, 20, 12)
+        layout.setSpacing(14)
 
-        self.baseline_edit = QLineEdit(baseline_path)
-        self.baseline_edit.editingFinished.connect(self.inspect_baseline)
-        base_btn = QPushButton("Browse...")
-        base_btn.clicked.connect(self._browse_baseline)
-        form.addRow("Baseline:", self._path_row(self.baseline_edit, base_btn))
+        logo_label = QLabel()
+        logo_label.setPixmap(create_argus_pixmap(34))
+        logo_label.setFixedSize(36, 36)
+        layout.addWidget(logo_label)
 
-        self.key_edit = QLineEdit(key_path)
-        self.key_edit.editingFinished.connect(self.inspect_baseline)
-        key_btn = QPushButton("Browse...")
-        key_btn.clicked.connect(self._browse_key)
-        form.addRow("HMAC Key:", self._path_row(self.key_edit, key_btn))
+        brand_col = QVBoxLayout()
+        brand_col.setContentsMargins(0, 0, 0, 0)
+        brand_col.setSpacing(1)
 
-        self.log_edit = QLineEdit(log_path)
-        self.log_edit.editingFinished.connect(lambda: self.log_view.set_log_path(self.log_path))
-        log_btn = QPushButton("Browse...")
-        log_btn.clicked.connect(self._browse_log)
-        form.addRow("Audit Log:", self._path_row(self.log_edit, log_btn))
-        return group
+        self.app_title = QLabel("ARGUS")
+        self.app_title.setObjectName("appTitle")
+        title_font = QFont("Montserrat", 19)
+        title_font.setStyleHint(QFont.SansSerif)
+        title_font.setWeight(QFont.Weight.Black)
+        title_font.setLetterSpacing(QFont.AbsoluteSpacing, 7)
+        self.app_title.setFont(title_font)
 
-    def _build_info_group(self):
-        group = QGroupBox("Baseline Summary")
-        form = QFormLayout(group)
-        form.setSpacing(4)
+        self.app_subtitle = QLabel("FILE INTEGRITY MONITOR")
+        self.app_subtitle.setObjectName("appSubtitle")
+        sub_font = QFont("Montserrat", 8)
+        sub_font.setStyleHint(QFont.SansSerif)
+        sub_font.setWeight(QFont.Weight.DemiBold)
+        sub_font.setLetterSpacing(QFont.AbsoluteSpacing, 3)
+        self.app_subtitle.setFont(sub_font)
 
-        self.info_root = QLabel("—")
-        self.info_entries = QLabel("—")
-        self.info_exclusions = QLabel("—")
-        self.info_key_warning = QLabel("None")
-        self.info_key_warning.setWordWrap(True)
+        brand_col.addWidget(self.app_title)
+        brand_col.addWidget(self.app_subtitle)
+        layout.addLayout(brand_col)
 
-        form.addRow("Monitored Root:", self.info_root)
-        form.addRow("Tracked Entries:", self.info_entries)
-        form.addRow("Exclusions:", self.info_exclusions)
-        form.addRow("Key Security:", self.info_key_warning)
-        return group
+        self.status_pill = QLabel("READY")
+        self.status_pill.setObjectName("statusPill")
+        layout.addWidget(self.status_pill)
 
-    def _build_actions_row(self):
-        row = QHBoxLayout()
-        row.setSpacing(10)
+        layout.addStretch()
 
-        self.init_btn = QPushButton("Initialize Baseline...")
+        self.init_btn = QPushButton("+ New Baseline...")
+        self.init_btn.setCursor(Qt.PointingHandCursor)
         self.init_btn.clicked.connect(self.open_init_dialog)
-
-        self.check_btn = QPushButton("Check Integrity")
-        self.check_btn.setObjectName("primaryButton")
-        self.check_btn.clicked.connect(self.start_check)
 
         self.update_btn = QPushButton("Update Baseline")
         self.update_btn.setObjectName("updateButton")
+        self.update_btn.setCursor(Qt.PointingHandCursor)
         self.update_btn.clicked.connect(lambda: self.start_update(skip_confirm=False))
 
-        row.addWidget(self.init_btn)
-        row.addWidget(self.check_btn)
-        row.addWidget(self.update_btn)
-        row.addStretch()
-        return row
+        self.check_btn = QPushButton("Check Integrity")
+        self.check_btn.setObjectName("primaryButton")
+        self.check_btn.setCursor(Qt.PointingHandCursor)
+        self.check_btn.clicked.connect(self.start_check)
+
+        layout.addWidget(self.init_btn)
+        layout.addWidget(self.update_btn)
+        layout.addWidget(self.check_btn)
+        return bar
+
+    def _build_sidebar(self, baseline_path, key_path, log_path):
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(316)
+
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(14)
+
+        layout.addWidget(self._build_info_card())
+        layout.addWidget(self._build_config_card(baseline_path, key_path, log_path))
+        layout.addStretch()
+        return sidebar
+
+    def _build_info_card(self):
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(10)
+
+        header = QLabel("BASELINE SUMMARY")
+        header.setObjectName("sectionHeader")
+        layout.addWidget(header)
+
+        entries_lbl = QLabel("Tracked Entries")
+        entries_lbl.setObjectName("fieldLabel")
+        self.info_entries = QLabel("—")
+        self.info_entries.setObjectName("kpiValue")
+        layout.addWidget(entries_lbl)
+        layout.addWidget(self.info_entries)
+
+        root_lbl = QLabel("Monitored Root")
+        root_lbl.setObjectName("fieldLabel")
+        self.info_root = QLabel("—")
+        self.info_root.setObjectName("monoValue")
+        self.info_root.setWordWrap(True)
+        layout.addWidget(root_lbl)
+        layout.addWidget(self.info_root)
+
+        excl_lbl = QLabel("Active Exclusions")
+        excl_lbl.setObjectName("fieldLabel")
+        self.info_exclusions = QLabel("—")
+        self.info_exclusions.setObjectName("monoValue")
+        self.info_exclusions.setWordWrap(True)
+        layout.addWidget(excl_lbl)
+        layout.addWidget(self.info_exclusions)
+
+        key_lbl = QLabel("Key Security")
+        key_lbl.setObjectName("fieldLabel")
+        self.info_key_warning = QLabel("No key file yet")
+        self.info_key_warning.setWordWrap(True)
+        layout.addWidget(key_lbl)
+        layout.addWidget(self.info_key_warning)
+        return card
+
+    def _build_config_card(self, baseline_path, key_path, log_path):
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(8)
+
+        header = QLabel("WORKSPACE FILES")
+        header.setObjectName("sectionHeader")
+        layout.addWidget(header)
+
+        self.baseline_edit = QLineEdit(baseline_path)
+        self.baseline_edit.editingFinished.connect(self.inspect_baseline)
+        base_btn = QPushButton("...")
+        base_btn.setObjectName("iconButton")
+        base_btn.setCursor(Qt.PointingHandCursor)
+        base_btn.setToolTip("Browse baseline file")
+        base_btn.clicked.connect(self._browse_baseline)
+        layout.addLayout(self._labeled_path("Baseline", self.baseline_edit, base_btn))
+
+        self.key_edit = QLineEdit(key_path)
+        self.key_edit.editingFinished.connect(self.inspect_baseline)
+        key_btn = QPushButton("...")
+        key_btn.setObjectName("iconButton")
+        key_btn.setCursor(Qt.PointingHandCursor)
+        key_btn.setToolTip("Browse HMAC key file")
+        key_btn.clicked.connect(self._browse_key)
+        layout.addLayout(self._labeled_path("HMAC Key", self.key_edit, key_btn))
+
+        self.log_edit = QLineEdit(log_path)
+        self.log_edit.editingFinished.connect(lambda: self.log_view.set_log_path(self.log_path))
+        log_btn = QPushButton("...")
+        log_btn.setObjectName("iconButton")
+        log_btn.setCursor(Qt.PointingHandCursor)
+        log_btn.setToolTip("Browse audit log file")
+        log_btn.clicked.connect(self._browse_log)
+        layout.addLayout(self._labeled_path("Audit Log", self.log_edit, log_btn))
+        return card
 
     @staticmethod
-    def _path_row(edit, button):
+    def _labeled_path(title, edit, button):
+        col = QVBoxLayout()
+        col.setSpacing(4)
+        lbl = QLabel(title)
+        lbl.setObjectName("fieldLabel")
+        col.addWidget(lbl)
         row = QHBoxLayout()
-        row.addWidget(edit)
+        row.setSpacing(6)
+        row.addWidget(edit, 1)
         row.addWidget(button)
-        return row
+        col.addLayout(row)
+        return col
 
     @property
     def baseline_path(self):
@@ -148,6 +268,15 @@ class ArgusMainWindow(QMainWindow):
     @property
     def log_path(self):
         return self.log_edit.text().strip()
+
+    def _set_status_pill(self, kind, text):
+        fg, bg, border = STATUS_PILL_STYLES[kind]
+        self.status_pill.setText(text)
+        self.status_pill.setStyleSheet(
+            f"QLabel#statusPill {{ color: {fg}; background-color: {bg}; "
+            f"border: 1px solid {border}; border-radius: 11px; padding: 4px 12px; "
+            f"font-size: 11px; font-weight: 700; }}"
+        )
 
     def _browse_baseline(self):
         chosen, _ = QFileDialog.getOpenFileName(self, "Select Baseline File", self.baseline_path, "JSON (*.json);;All Files (*)")
@@ -171,10 +300,13 @@ class ArgusMainWindow(QMainWindow):
         warning = key_permission_warning(self.key_path) if self.key_path else None
         if warning:
             self.info_key_warning.setText(f"WARNING: {warning}")
-            self.info_key_warning.setStyleSheet("color: #facc15; font-weight: 600;")
+            self.info_key_warning.setStyleSheet("color: #facc15; font-size: 12px; font-weight: 600;")
+        elif os.path.exists(self.key_path):
+            self.info_key_warning.setText("Protected (0600)")
+            self.info_key_warning.setStyleSheet("color: #4ade80; font-size: 12px; font-weight: 600;")
         else:
-            self.info_key_warning.setText("OK" if os.path.exists(self.key_path) else "No key file yet")
-            self.info_key_warning.setStyleSheet("color: #94a3b8;")
+            self.info_key_warning.setText("No key file yet")
+            self.info_key_warning.setStyleSheet("color: #64748b; font-size: 12px;")
         return warning
 
     def inspect_baseline(self):
@@ -191,6 +323,7 @@ class ArgusMainWindow(QMainWindow):
                 "No Baseline Loaded",
                 "Initialize a new baseline or select an existing baseline and key file.",
             )
+            self._set_status_pill("neutral", "READY")
             return
 
         try:
@@ -199,12 +332,14 @@ class ArgusMainWindow(QMainWindow):
             self._clear_info()
             self.changes_view.clear_results()
             self.changes_view.set_banner("alert", "ALERT: Baseline Tamper Detected", str(exc))
+            self._set_status_pill("alert", "TAMPER ALERT")
             self.statusBar().showMessage("Tamper alert on baseline")
             return
         except ArgusError as exc:
             self._clear_info()
             self.changes_view.clear_results()
             self.changes_view.set_banner("error", "Baseline Error", str(exc))
+            self._set_status_pill("error", "ERROR")
             self.statusBar().showMessage("Baseline error")
             return
 
@@ -218,14 +353,22 @@ class ArgusMainWindow(QMainWindow):
     def _show_payload_info(self, payload):
         self.info_root.setText(safe(payload["root"]))
         self.info_entries.setText(str(len(payload["files"])))
-        self.info_exclusions.setText(
-            ", ".join(safe(p) for p in payload["exclude"]) if payload["exclude"] else "None"
-        )
+        excludes = payload["exclude"]
+        if not excludes:
+            self.info_exclusions.setText("None")
+        elif len(excludes) <= 5:
+            self.info_exclusions.setText(", ".join(safe(p) for p in excludes))
+        else:
+            shown = ", ".join(safe(p) for p in excludes[:4])
+            self.info_exclusions.setText(f"{shown} (+{len(excludes) - 4} more)")
+            self.info_exclusions.setToolTip(", ".join(safe(p) for p in excludes))
 
     def _set_busy(self, busy, message="Ready"):
         for btn in (self.init_btn, self.check_btn, self.update_btn):
             btn.setEnabled(not busy)
         self.progress.setVisible(busy)
+        if busy:
+            self._set_status_pill("busy", "WORKING")
         self.statusBar().showMessage(message)
 
     def _run_worker(self, fn, on_success, on_failure, status_message):
@@ -311,12 +454,14 @@ class ArgusMainWindow(QMainWindow):
                     "Baseline Created With Unreadable Paths",
                     f"{result.entries} entries saved. {key_note} {len(result.unreadable)} path(s) could not be read.",
                 )
+                self._set_status_pill("warning", "PARTIAL")
             else:
                 self.changes_view.set_banner(
                     "clean",
                     "Baseline Created",
                     f"{result.entries} entries signed and saved. {key_note}",
                 )
+                self._set_status_pill("clean", "PROTECTED")
             self.statusBar().showMessage(f"Baseline created ({result.entries} entries)")
 
         self._run_worker(
@@ -366,10 +511,13 @@ class ArgusMainWindow(QMainWindow):
             self.changes_view.set_changes(changes)
             self.log_view.set_log_path(log_path)
             if changes.has_changes:
+                self._set_status_pill("alert", "CHANGES DETECTED")
                 self.statusBar().showMessage("Integrity check finished: changes detected")
             elif changes.unreadable:
+                self._set_status_pill("warning", "UNREADABLE PATHS")
                 self.statusBar().showMessage("Integrity check finished: some paths unreadable")
             else:
+                self._set_status_pill("clean", "CLEAN")
                 self.statusBar().showMessage("Integrity check finished: clean")
 
         self._run_worker(
@@ -418,6 +566,7 @@ class ArgusMainWindow(QMainWindow):
             self.log_view.set_log_path(log_path)
 
             if not changes.has_changes:
+                self._set_status_pill("warning" if changes.unreadable else "clean", "NO CHANGES")
                 self.statusBar().showMessage("No changes to accept")
                 return
 
@@ -438,6 +587,7 @@ class ArgusMainWindow(QMainWindow):
                     with audit_session(log_path):
                         log_outcome("update", 1)
                     self.log_view.set_log_path(log_path)
+                    self._set_status_pill("alert", "CHANGES DETECTED")
                     self.statusBar().showMessage("Baseline update aborted")
                     return
 
@@ -468,6 +618,7 @@ class ArgusMainWindow(QMainWindow):
                 "Baseline Updated",
                 f"Saved {entries} entries to {baseline_path}.",
             )
+            self._set_status_pill("warning" if unreadable else "clean", "UPDATED")
             self.log_view.set_log_path(log_path)
             self.statusBar().showMessage(f"Baseline updated ({entries} entries)")
 
@@ -484,12 +635,15 @@ class ArgusMainWindow(QMainWindow):
         if isinstance(exc, (TamperError, RootMissingError)):
             self.changes_view.clear_results()
             self.changes_view.set_banner("alert", f"ALERT ({command})", str(exc))
+            self._set_status_pill("alert", "ALERT")
             self.statusBar().showMessage(f"ALERT during {command}")
         elif isinstance(exc, ArgusError):
             self.changes_view.set_banner("error", f"Error ({command})", str(exc))
+            self._set_status_pill("error", "ERROR")
             self.statusBar().showMessage(f"Error during {command}")
         else:
             self.changes_view.set_banner("error", f"Unexpected Error ({type(exc).__name__})", str(exc))
+            self._set_status_pill("error", "ERROR")
             self.statusBar().showMessage(f"Unexpected error during {command}")
 
     def closeEvent(self, event):
