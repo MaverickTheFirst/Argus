@@ -34,9 +34,9 @@ class InitBaselineDialog(QDialog):
         layout.setSpacing(14)
 
         title = QLabel("Initialize Signed Baseline")
-        title.setStyleSheet("font-size: 17px; font-weight: 700; color: #f8fafc;")
+        title.setObjectName("dialogTitle")
         subtitle = QLabel("Fingerprint a trusted directory with SHA-256 and protect the snapshot with HMAC-SHA256.")
-        subtitle.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        subtitle.setObjectName("dialogSubtitle")
         subtitle.setWordWrap(True)
         layout.addWidget(title)
         layout.addWidget(subtitle)

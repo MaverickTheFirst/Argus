@@ -16,14 +16,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-LEVELS = ("ALL", "INFO", "WARNING", "ERROR", "CRITICAL")
+from .theme import get_theme
 
-LEVEL_COLORS = {
-    "INFO": ("#60a5fa", False),
-    "WARNING": ("#facc15", True),
-    "ERROR": ("#fb923c", True),
-    "CRITICAL": ("#f87171", True),
-}
+LEVELS = ("ALL", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
 class AuditLogHighlighter(QSyntaxHighlighter):
@@ -31,18 +26,27 @@ class AuditLogHighlighter(QSyntaxHighlighter):
 
     _LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} UTC)\s+(INFO|WARNING|ERROR|CRITICAL)\b")
 
-    def __init__(self, document):
+    def __init__(self, document, theme="dark"):
         super().__init__(document)
         self._ts_fmt = QTextCharFormat()
-        self._ts_fmt.setForeground(QColor("#64748b"))
+        self._level_fmts = {}
+        self.set_theme(theme)
+
+    def set_theme(self, theme_name):
+        """Update highlight colors for 'dark' or 'light' mode and rehighlight."""
+        log_colors = get_theme(theme_name)["log_colors"]
+        self._ts_fmt = QTextCharFormat()
+        self._ts_fmt.setForeground(QColor(log_colors["timestamp"]))
 
         self._level_fmts = {}
-        for level, (color, bold) in LEVEL_COLORS.items():
+        for level in ("INFO", "WARNING", "ERROR", "CRITICAL"):
+            color, bold = log_colors[level]
             fmt = QTextCharFormat()
             fmt.setForeground(QColor(color))
             if bold:
                 fmt.setFontWeight(QFont.Weight.Bold)
             self._level_fmts[level] = fmt
+        self.rehighlight()
 
     def highlightBlock(self, text):
         match = self._LINE_RE.match(text)
@@ -98,6 +102,10 @@ class LogViewerWidget(QWidget):
         layout.addWidget(self.text, 1)
 
         self.set_log_path(log_path)
+
+    def set_theme(self, theme_name):
+        """Update syntax highlight colors for the given theme."""
+        self._highlighter.set_theme(theme_name)
 
     def set_log_path(self, log_path):
         """Point the viewer at a new audit log file and reload it."""

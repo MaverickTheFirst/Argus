@@ -5,20 +5,20 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from .theme import APP_STYLESHEET
+from .theme import build_stylesheet
 from .window import ArgusMainWindow
 
 
-def launch_gui(baseline="baseline.json", key="argus.key", log="argus.log"):
+def launch_gui(baseline="baseline.json", key="argus.key", log="argus.log", theme="dark"):
     """Create the Qt application (if needed), show ArgusMainWindow, and enter the event loop."""
     app = QApplication.instance()
     owns_app = app is None
     if owns_app:
         app = QApplication(sys.argv)
     app.setApplicationName("Argus")
-    app.setStyleSheet(APP_STYLESHEET)
+    app.setStyleSheet(build_stylesheet(theme))
 
-    window = ArgusMainWindow(baseline_path=baseline, key_path=key, log_path=log)
+    window = ArgusMainWindow(baseline_path=baseline, key_path=key, log_path=log, theme=theme)
     window.show()
     return app.exec()
 
@@ -29,5 +29,6 @@ def main(argv=None):
     parser.add_argument("--baseline", default="baseline.json", help="baseline file path")
     parser.add_argument("--key", default="argus.key", help="HMAC key file path")
     parser.add_argument("--log", default="argus.log", help="log file path")
+    parser.add_argument("--theme", choices=("dark", "light"), default="dark", help="color theme")
     args = parser.parse_args(argv)
-    return launch_gui(baseline=args.baseline, key=args.key, log=args.log)
+    return launch_gui(baseline=args.baseline, key=args.key, log=args.log, theme=args.theme)

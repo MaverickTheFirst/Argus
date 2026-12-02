@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -30,14 +31,15 @@ from .branding import create_argus_icon, create_argus_pixmap
 from .changes_view import ChangesWidget
 from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
-from .theme import STATUS_PILL_STYLES
+from .theme import build_stylesheet, get_theme
 from .workers import TaskWorker
 
 
 class ArgusMainWindow(QMainWindow):
     """Primary desktop window coordinating baseline setup, integrity checks, updates, and logs."""
 
-    def __init__(self, baseline_path="baseline.json", key_path="argus.key", log_path="argus.log", parent=None):
+    def __init__(self, baseline_path="baseline.json", key_path="argus.key", log_path="argus.log",
+                 theme="dark", parent=None):
         super().__init__(parent)
         self.setWindowTitle("ARGUS — File Integrity Checker")
         self.setWindowIcon(create_argus_icon())
@@ -45,6 +47,8 @@ class ArgusMainWindow(QMainWindow):
         self.setMinimumSize(900, 580)
 
         self._worker = None
+        self._theme_name = theme
+        self._last_pill = ("neutral", "READY")
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -74,7 +78,7 @@ class ArgusMainWindow(QMainWindow):
         content_layout.setSpacing(0)
 
         self.tabs = QTabWidget()
-        self.changes_view = ChangesWidget()
+        self.changes_view = ChangesWidget(theme=self._theme_name)
         self.log_view = LogViewerWidget(log_path)
         self.tabs.addTab(self.changes_view, "Integrity Check")
         self.tabs.addTab(self.log_view, "Audit Log")
@@ -83,7 +87,7 @@ class ArgusMainWindow(QMainWindow):
         workspace_layout.addWidget(content, 1)
         shell_layout.addWidget(workspace, 1)
 
-        self._set_status_pill("neutral", "READY")
+        self.set_theme(self._theme_name)
         self.statusBar().showMessage("Ready")
         self.inspect_baseline()
 
@@ -129,6 +133,12 @@ class ArgusMainWindow(QMainWindow):
 
         layout.addStretch()
 
+        self.theme_btn = QPushButton("Light Mode")
+        self.theme_btn.setObjectName("iconButton")
+        self.theme_btn.setCursor(Qt.PointingHandCursor)
+        self.theme_btn.setToolTip("Switch between dark and light themes")
+        self.theme_btn.clicked.connect(self.toggle_theme)
+
         self.init_btn = QPushButton("+ New Baseline...")
         self.init_btn.setCursor(Qt.PointingHandCursor)
         self.init_btn.clicked.connect(self.open_init_dialog)
@@ -143,6 +153,7 @@ class ArgusMainWindow(QMainWindow):
         self.check_btn.setCursor(Qt.PointingHandCursor)
         self.check_btn.clicked.connect(self.start_check)
 
+        layout.addWidget(self.theme_btn)
         layout.addWidget(self.init_btn)
         layout.addWidget(self.update_btn)
         layout.addWidget(self.check_btn)
@@ -269,8 +280,33 @@ class ArgusMainWindow(QMainWindow):
     def log_path(self):
         return self.log_edit.text().strip()
 
+    @property
+    def theme_name(self):
+        return self._theme_name
+
+    def set_theme(self, theme_name):
+        """Apply 'dark' or 'light' mode across the application and all child views."""
+        stylesheet = build_stylesheet(theme_name)
+        self._theme_name = theme_name
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(stylesheet)
+        else:
+            self.setStyleSheet(stylesheet)
+
+        self.theme_btn.setText("Light Mode" if theme_name == "dark" else "Dark Mode")
+        self.changes_view.set_theme(theme_name)
+        self.log_view.set_theme(theme_name)
+        self._set_status_pill(*self._last_pill)
+        self._refresh_key_warning()
+
+    def toggle_theme(self):
+        """Toggle between dark and light GUI themes."""
+        self.set_theme("light" if self._theme_name == "dark" else "dark")
+
     def _set_status_pill(self, kind, text):
-        fg, bg, border = STATUS_PILL_STYLES[kind]
+        self._last_pill = (kind, text)
+        fg, bg, border = get_theme(self._theme_name)["status_pill_styles"][kind]
         self.status_pill.setText(text)
         self.status_pill.setStyleSheet(
             f"QLabel#statusPill {{ color: {fg}; background-color: {bg}; "
@@ -297,16 +333,17 @@ class ArgusMainWindow(QMainWindow):
             self.log_view.set_log_path(chosen)
 
     def _refresh_key_warning(self):
+        theme = get_theme(self._theme_name)
         warning = key_permission_warning(self.key_path) if self.key_path else None
         if warning:
             self.info_key_warning.setText(f"WARNING: {warning}")
-            self.info_key_warning.setStyleSheet("color: #facc15; font-size: 12px; font-weight: 600;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_warning']}; font-size: 12px; font-weight: 600;")
         elif os.path.exists(self.key_path):
             self.info_key_warning.setText("Protected (0600)")
-            self.info_key_warning.setStyleSheet("color: #4ade80; font-size: 12px; font-weight: 600;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_ok']}; font-size: 12px; font-weight: 600;")
         else:
             self.info_key_warning.setText("No key file yet")
-            self.info_key_warning.setStyleSheet("color: #64748b; font-size: 12px;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_missing']}; font-size: 12px;")
         return warning
 
     def inspect_baseline(self):

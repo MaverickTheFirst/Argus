@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..formatting import safe
-from .theme import BANNER_STYLES, CATEGORY_STYLES
+from .theme import get_theme
 
 CATEGORIES = ("All", "Modified", "Added", "Deleted", "Renamed", "Metadata", "Unreadable")
 
@@ -26,10 +26,12 @@ CATEGORIES = ("All", "Modified", "Added", "Deleted", "Renamed", "Metadata", "Unr
 class ChangesWidget(QWidget):
     """Displays status hero banners, category filter chips, search, and a clean diff table."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme="dark"):
         super().__init__(parent)
         self._rows = []
         self._active_category = "All"
+        self._theme_name = theme
+        self._last_banner = ("neutral", "Ready", "Initialize a baseline or run Check Integrity to verify files.")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -90,9 +92,17 @@ class ChangesWidget(QWidget):
         self.set_banner("neutral", "Ready", "Initialize a baseline or run Check Integrity to verify files.")
         self._update_chip_labels()
 
+    def set_theme(self, theme_name):
+        """Update banner and table colors for the given theme ('dark' or 'light')."""
+        self._theme_name = theme_name
+        self.set_banner(*self._last_banner)
+        self._refresh_table()
+
     def set_banner(self, kind, title, detail):
         """Update the hero status banner style and message."""
-        fg, bg, border, accent = BANNER_STYLES[kind]
+        self._last_banner = (kind, title, detail)
+        theme = get_theme(self._theme_name)
+        fg, bg, border, accent = theme["banner_styles"][kind]
         self.banner.setStyleSheet(
             f"QFrame {{ background-color: {bg}; border: 1px solid {border}; "
             f"border-left: 4px solid {accent}; border-radius: 10px; }}"
@@ -101,7 +111,7 @@ class ChangesWidget(QWidget):
             f"font-size: 15px; font-weight: 700; color: {fg}; border: none; background: transparent;"
         )
         self.banner_detail.setStyleSheet(
-            "font-size: 13px; color: #cbd5e1; border: none; background: transparent;"
+            f"font-size: 13px; color: {theme['banner_detail']}; border: none; background: transparent;"
         )
         self.banner_title.setText(title)
         self.banner_detail.setText(detail)
@@ -167,10 +177,13 @@ class ChangesWidget(QWidget):
             if (self._active_category == "All" or row[0] == self._active_category)
             and (not needle or needle in row[1].lower() or needle in row[2].lower())
         ]
+        theme = get_theme(self._theme_name)
+        category_styles = theme["category_styles"]
+        detail_color = QColor(theme["text_detail"])
         self.table.setRowCount(len(filtered))
         for idx, (category, path_text, detail_text) in enumerate(filtered):
             cat_item = QTableWidgetItem(category)
-            fg_hex, bg_hex = CATEGORY_STYLES[category]
+            fg_hex, bg_hex = category_styles[category]
             cat_item.setForeground(QColor(fg_hex))
             cat_item.setBackground(QColor(bg_hex))
             cat_item.setTextAlignment(Qt.AlignCenter)
@@ -181,7 +194,7 @@ class ChangesWidget(QWidget):
             path_item = QTableWidgetItem(path_text)
             path_item.setFont(self._mono_font)
             detail_item = QTableWidgetItem(detail_text)
-            detail_item.setForeground(QColor("#cbd5e1"))
+            detail_item.setForeground(detail_color)
 
             self.table.setItem(idx, 0, cat_item)
             self.table.setItem(idx, 1, path_item)

@@ -86,7 +86,7 @@ def cmd_gui(args):
         from .gui.app import launch_gui
     except ImportError as exc:
         raise ArgusError(f"PySide6 is required to run the GUI ({exc}).")
-    return launch_gui(baseline=args.baseline, key=args.key, log=args.log)
+    return launch_gui(baseline=args.baseline, key=args.key, log=args.log, theme=args.theme)
 
 
 def run(args):
@@ -134,6 +134,7 @@ def build_parser():
     p_update.set_defaults(func=cmd_update)
 
     p_gui = sub.add_parser("gui", help="launch the desktop graphical interface")
+    p_gui.add_argument("--theme", choices=("dark", "light"), default="dark", help="color theme")
     p_gui.set_defaults(func=cmd_gui)
 
     for p in (p_init, p_check, p_update, p_gui):
