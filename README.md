@@ -43,8 +43,10 @@ with it is detected. Pure Python 3, no dependencies.
 - Python 3.8 or newer
 - Linux or another Unix-like system. Argus uses Unix file ownership and
   permission details; see [Windows](#windows) for what carries over there.
+- For the optional desktop GUI (`python3 -m argus gui` or `python3 -m argus.gui`):
+  `PySide6` (the CLI and core have zero third-party dependencies).
 
-There is nothing to install: copy the `argus/` package folder and run `python3 -m argus`.
+There is nothing to install for the CLI: copy the `argus/` package folder and run `python3 -m argus`.
 
 ### Windows
 
@@ -75,6 +77,9 @@ python3 -m argus check
 
 # 3. After reviewing legitimate changes, accept them as the new baseline
 python3 -m argus update
+
+# Or launch the PySide6 desktop GUI
+python3 -m argus gui
 ```
 
 The first `init` also creates a secret key file, `argus.key`, in the current
@@ -95,6 +100,7 @@ python3 -m argus init /etc/myapp --exclude "*.log" --exclude __pycache__
 | Option | Meaning |
 |---|---|
 | `--exclude PATTERN` | Ignore files and folders whose **name** matches the pattern. Repeat the option to add more patterns. |
+| `--no-default-excludes` | Do not include built-in exclusions for logs, temporary files, and caches (`*.log`, `*.tmp`, `__pycache__`, `.cache`, etc.). |
 
 `init` stops with an error if the baseline already exists. Use `update` to replace it.
 
@@ -221,9 +227,16 @@ reports them honestly as separate `Added` and `Deleted` entries.
 
 ### Exclusion patterns
 
+By default, `init` excludes common dynamic files and cache directories (`*.log`,
+`*.tmp`, `*.temp`, `*.swp`, `*.swo`, `*~`, `*.pyc`, `*.pyo`, `__pycache__`,
+`.cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.sass-cache`,
+`.parcel-cache`, `.DS_Store`, `Thumbs.db`). Pass `--no-default-excludes` to opt
+out, or edit the list in the GUI initialization dialog.
+
 Patterns use shell-style wildcards (`*.log`, `cache*`, `.git`) and are matched
 against a single file or folder **name**, not a full path. An excluded folder is
-never entered at all.
+never entered at all. The active baseline, key, and audit log paths are also
+always skipped automatically.
 
 ## Scheduled checks with systemd
 
@@ -294,7 +307,8 @@ baseline.
 | `argus/models.py` | Data classes (`Changes`, `InitResult`) |
 | `argus/exceptions.py` | Custom exceptions (`ArgusError`, `TamperError`, `RootMissingError`, `BaselineExistsError`) |
 | `argus/formatting.py` | Safe name quoting and metadata display formatting |
-| `tests/` | Modular test suite covering each component and end-to-end CLI behavior |
+| `argus/gui/` | PySide6 desktop GUI (`app.py`, `window.py`, `dialogs.py`, `changes_view.py`, `log_view.py`, `workers.py`, `audit.py`, `theme.py`) |
+| `tests/` | Modular test suite covering each component, the GUI, and end-to-end CLI behavior |
 | `baseline.json` | Generated: the signed baseline |
 | `argus.key` | Generated: the secret HMAC key |
 | `argus.log` | Generated: the audit log |

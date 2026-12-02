@@ -1,0 +1,280 @@
+"""Headless PySide6 GUI tests for Argus desktop widgets and workflows."""
+
+import os
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+from argus.gui.changes_view import ChangesWidget  # noqa: E402
+from argus.gui.dialogs import InitBaselineDialog  # noqa: E402
+from argus.gui.log_view import LogViewerWidget  # noqa: E402
+from argus.gui.window import ArgusMainWindow  # noqa: E402
+from argus.models import Changes  # noqa: E402
+from tests.helpers import ArgusCase  # noqa: E402
+
+
+_APP = None
+
+
+def get_app():
+    global _APP
+    _APP = QApplication.instance() or QApplication([])
+    return _APP
+
+
+def wait_for_window(window, timeout=5.0):
+    """Process Qt events until the window's background worker finishes."""
+    app = get_app()
+    deadline = time.monotonic() + timeout
+    while window._worker is not None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    if window._worker is not None:
+        raise TimeoutError("Background GUI worker did not finish in time")
+
+
+class TestChangesWidget(unittest.TestCase):
+    def setUp(self):
+        get_app()
+        self.widget = ChangesWidget()
+        self.addCleanup(self._cleanup_widget)
+
+    def _cleanup_widget(self):
+        self.widget.close()
+        self.widget.deleteLater()
+        self.widget = None
+        get_app().processEvents()
+
+    def test_clean_changes_banner_and_empty_table(self):
+        self.widget.set_changes(Changes())
+        self.assertIn("No Changes Detected", self.widget.banner_title.text())
+        self.assertEqual(self.widget.table.rowCount(), 0)
+
+    def test_unreadable_only_shows_warning_banner(self):
+        self.widget.set_changes(Changes(unreadable={"/locked": "Permission denied"}))
+        self.assertIn("Verification Incomplete", self.widget.banner_title.text())
+        self.assertEqual(self.widget.table.rowCount(), 1)
+        self.assertEqual(self.widget.table.item(0, 0).text(), "Unreadable")
+
+    def test_populates_all_categories_and_filters(self):
+        changes = Changes(
+            modified=["/a.txt"],
+            added=["/b.txt"],
+            deleted=["/c.txt"],
+            renamed=[("/old.txt", "/new.txt")],
+            meta={"/d.txt": ["mode: 0644 -> 0600"]},
+            unreadable={"/e.txt": "denied"},
+        )
+        self.widget.set_changes(changes)
+        self.assertIn("Integrity Changes Detected", self.widget.banner_title.text())
+        self.assertEqual(self.widget.table.rowCount(), 6)
+
+        self.widget._filter_buttons["Modified"].click()
+        self.assertEqual(self.widget.table.rowCount(), 1)
+        self.assertEqual(self.widget.table.item(0, 1).text(), "'/a.txt'")
+
+        self.widget._filter_buttons["All"].click()
+        self.widget.search_edit.setText("new.txt")
+        self.assertEqual(self.widget.table.rowCount(), 1)
+        self.assertEqual(self.widget.table.item(0, 0).text(), "Renamed")
+
+    def test_hostile_newlines_are_quoted_in_table(self):
+        self.widget.set_changes(Changes(added=["/tmp/x\nDeleted: /etc/passwd"]))
+        path_cell = self.widget.table.item(0, 1).text()
+        self.assertNotIn("\n", path_cell)
+
+
+class TestLogViewerWidget(ArgusCase):
+    def setUp(self):
+        super().setUp()
+        get_app()
+        self.log_path = str(self.state / "argus.log")
+        self.viewer = LogViewerWidget(self.log_path)
+        self.addCleanup(self._cleanup_viewer)
+
+    def _cleanup_viewer(self):
+        self.viewer.close()
+        self.viewer.deleteLater()
+        self.viewer = None
+        get_app().processEvents()
+
+    def test_missing_log_file_message(self):
+        self.assertIn("No audit log file found", self.viewer.text.toPlainText())
+
+    def test_filters_by_level_and_search(self):
+        Path(self.log_path).write_text(
+            "2026-01-01 00:00:00,000 UTC INFO check started\n"
+            "2026-01-01 00:00:01,000 UTC WARNING Added: '/a.txt'\n"
+            "2026-01-01 00:00:02,000 UTC CRITICAL ALERT: tamper\n",
+            encoding="utf-8",
+        )
+        self.viewer.refresh()
+        self.assertEqual(len(self.viewer.text.toPlainText().splitlines()), 3)
+
+        self.viewer.level_combo.setCurrentText("CRITICAL")
+        self.assertEqual(self.viewer.text.toPlainText().splitlines(), [
+            "2026-01-01 00:00:02,000 UTC CRITICAL ALERT: tamper",
+        ])
+
+        self.viewer.level_combo.setCurrentText("ALL")
+        self.viewer.search_edit.setText("Added")
+        self.assertEqual(self.viewer.text.toPlainText().splitlines(), [
+            "2026-01-01 00:00:01,000 UTC WARNING Added: '/a.txt'",
+        ])
+
+
+class TestInitDialog(ArgusCase):
+    def setUp(self):
+        super().setUp()
+        get_app()
+        self.dlg = InitBaselineDialog(self.baseline, self.key)
+        self.addCleanup(self._cleanup_dlg)
+
+    def _cleanup_dlg(self):
+        self.dlg.close()
+        self.dlg.deleteLater()
+        self.dlg = None
+        get_app().processEvents()
+
+    def test_exclusion_add_deduplicates_and_removes(self):
+        initial_count = self.dlg.exclude_list.count()
+        self.assertGreater(initial_count, 0)
+        self.dlg.pattern_edit.setText("*.log")  # already in defaults
+        self.dlg._add_pattern()
+        self.assertEqual(self.dlg.exclude_list.count(), initial_count)
+
+        self.dlg.pattern_edit.setText(".git")
+        self.dlg._add_pattern()
+        self.assertEqual(self.dlg.exclude_list.count(), initial_count + 1)
+
+        self.dlg.exclude_list.setCurrentRow(0)
+        self.dlg._remove_selected()
+        self.assertEqual(self.dlg.exclude_list.count(), initial_count)
+
+        self.dlg._reset_defaults()
+        self.assertEqual(self.dlg.exclude_list.count(), initial_count)
+
+    def test_valid_directory_returns_values(self):
+        self.dlg.dir_edit.setText(str(self.tree))
+        self.dlg.exclude_list.clear()
+        self.dlg.pattern_edit.setText("*.tmp")
+        self.dlg._add_pattern()
+        self.dlg._validate_and_accept()
+        self.assertEqual(self.dlg.result(), InitBaselineDialog.Accepted)
+        self.assertEqual(self.dlg.values(), (str(self.tree), self.baseline, self.key, ["*.tmp"]))
+
+    def test_invalid_directory_warns_and_stays_open(self):
+        self.dlg.dir_edit.setText(str(self.root / "missing"))
+        with mock.patch.object(QMessageBox, "warning") as warn:
+            self.dlg._validate_and_accept()
+        warn.assert_called_once()
+        self.assertEqual(self.dlg.result(), 0)
+
+
+class TestMainWindowWorkflow(ArgusCase):
+    def setUp(self):
+        super().setUp()
+        get_app()
+        self.log_path = str(self.state / "argus.log")
+        self.win = ArgusMainWindow(
+            baseline_path=self.baseline,
+            key_path=self.key,
+            log_path=self.log_path,
+        )
+        self.addCleanup(self._cleanup_win)
+
+    def _cleanup_win(self):
+        self.win.close()
+        self.win.deleteLater()
+        self.win = None
+        get_app().processEvents()
+
+    def test_initial_state_without_baseline(self):
+        self.assertIn("No Baseline Loaded", self.win.changes_view.banner_title.text())
+        self.assertEqual(self.win.info_root.text(), "—")
+
+    def test_init_check_detect_and_update_workflow(self):
+        self.write("a.txt", "one\n")
+        self.win.start_init(str(self.tree), self.baseline, self.key, ["*.log"])
+        wait_for_window(self.win)
+
+        self.assertIn("Baseline Created", self.win.changes_view.banner_title.text())
+        self.assertEqual(self.win.info_entries.text(), "2")
+
+        self.win.start_check()
+        wait_for_window(self.win)
+        self.assertIn("No Changes Detected", self.win.changes_view.banner_title.text())
+
+        self.write("a.txt", "two\n")
+        self.write("new.txt", "added\n")
+        self.write("ignored.log", "noise\n")
+        self.win.start_check()
+        wait_for_window(self.win)
+
+        self.assertIn("Integrity Changes Detected", self.win.changes_view.banner_title.text())
+        self.assertEqual(self.win.changes_view.table.rowCount(), 2)
+
+        # declining confirmation keeps baseline unchanged
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            self.win.start_update(skip_confirm=False)
+            wait_for_window(self.win)
+        self.assertEqual(self.win.statusBar().currentMessage(), "Baseline update aborted")
+
+        # accepting confirmation updates baseline and clears subsequent check
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            self.win.start_update(skip_confirm=False)
+            wait_for_window(self.win)
+        self.assertIn("Baseline Updated", self.win.changes_view.banner_title.text())
+        self.assertEqual(self.win.info_entries.text(), "3")
+
+        self.win.start_check()
+        wait_for_window(self.win)
+        self.assertIn("No Changes Detected", self.win.changes_view.banner_title.text())
+
+        log_text = Path(self.log_path).read_text(encoding="utf-8")
+        self.assertIn("init started", log_text)
+        self.assertIn("Baseline UPDATED", log_text)
+
+    def test_tampered_baseline_triggers_alert(self):
+        self.write("a.txt")
+        self.win.start_init(str(self.tree), self.baseline, self.key)
+        wait_for_window(self.win)
+
+        self.tamper(lambda d: d["payload"]["files"].clear())
+        self.win.inspect_baseline()
+        self.assertIn("Tamper", self.win.changes_view.banner_title.text())
+
+        self.win.start_check()
+        wait_for_window(self.win)
+        self.assertIn("ALERT", self.win.changes_view.banner_title.text())
+        self.assertIn("UTC CRITICAL ALERT:", Path(self.log_path).read_text(encoding="utf-8"))
+
+    def test_loose_key_permissions_show_warning(self):
+        self.write("a.txt")
+        self.win.start_init(str(self.tree), self.baseline, self.key)
+        wait_for_window(self.win)
+
+        os.chmod(self.key, 0o644)
+        self.win.inspect_baseline()
+        self.assertIn("WARNING:", self.win.info_key_warning.text())
+
+    def test_log_file_and_dynamic_files_inside_tree_are_not_reported(self):
+        inside_log = str(self.tree / "argus.log")
+        self.win.log_edit.setText(inside_log)
+        self.write("a.txt", "safe\n")
+        self.write("debug.tmp", "tmp\n")
+        self.write("__pycache__/x.pyc", b"pyc")
+        self.win.start_init(str(self.tree), self.baseline, self.key)
+        wait_for_window(self.win)
+
+        self.write("new.log", "noise\n")
+        self.write(".cache/data", "cached\n")
+        self.win.start_check()
+        wait_for_window(self.win)
+        self.assertIn("No Changes Detected", self.win.changes_view.banner_title.text())

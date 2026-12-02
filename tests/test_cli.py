@@ -75,7 +75,7 @@ class TestCLIBasics(ArgusCase):
         self.assertEqual(self.argus("explode").code, 2)
 
     def test_help_exits_zero(self):
-        for args in (["--help"], ["init", "--help"], ["check", "--help"], ["update", "--help"]):
+        for args in (["--help"], ["init", "--help"], ["check", "--help"], ["update", "--help"], ["gui", "--help"]):
             with self.subTest(args=args):
                 self.assertEqual(self.argus(*args).code, 0)
 
@@ -146,12 +146,30 @@ class TestCLIExclusions(ArgusCase):
         self.assertEqual(self.check().code, 0)
 
     def test_exclusions_are_printed_on_every_check(self):
-        self.init("--exclude", "*.log", "--exclude", ".git")
+        self.init("--no-default-excludes", "--exclude", "*.log", "--exclude", ".git")
         self.assertIn("Exclusions: '*.log', '.git'", self.check().out)
 
-    def test_no_exclusion_line_when_none_given(self):
-        self.init()
+    def test_no_exclusion_line_when_none_given_and_defaults_disabled(self):
+        self.init("--no-default-excludes")
         self.assertNotIn("Exclusions", self.check().out)
+
+    def test_default_exclusions_skip_logs_temp_and_caches(self):
+        self.write("keep.txt", "safe\n")
+        self.write("app.log", "initial\n")
+        self.write("work.tmp", "tmp\n")
+        self.write(".cache/index.bin", "cached\n")
+        self.write("__pycache__/mod.cpython-314.pyc", b"pyc")
+        self.init()
+        self.write("app.log", "rotated\n")
+        self.write("new.swp", "swap\n")
+        self.write(".pytest_cache/v/cache/lastfailed", "{}")
+        self.assertEqual(self.check().code, 0)
+
+    def test_no_default_excludes_tracks_dynamic_extensions(self):
+        self.write("keep.txt", "safe\n")
+        self.init("--no-default-excludes")
+        self.write("tracked.tmp", "hello\n")
+        self.assertEqual(self.check().code, 1)
 
     def test_check_does_not_need_exclusions_repeated(self):
         self.write("noise.log")
@@ -168,7 +186,7 @@ class TestCLIExclusions(ArgusCase):
 
     def test_update_keeps_stored_exclusions(self):
         self.write("a.txt")
-        self.init("--exclude", "*.log")
+        self.init("--no-default-excludes", "--exclude", "*.log")
         self.write("a.log")
         (self.tree / "a.txt").write_text("changed")
         self.update("--yes")
@@ -198,6 +216,12 @@ class TestCLIExclusions(ArgusCase):
         self.write("a.txt")
         flags = ["--baseline", self.baseline, "--key", str(self.tree / "argus.key")]
         self.assertEqual(self.argus("init", str(self.tree), *flags).code, 0)
+        self.assertEqual(self.argus("check", *flags).code, 0)
+
+    def test_log_file_inside_the_tree_is_not_reported_even_without_default_excludes(self):
+        self.write("a.txt")
+        flags = ["--baseline", self.baseline, "--key", self.key, "--log", str(self.tree / "audit.txt")]
+        self.assertEqual(self.argus("init", str(self.tree), "--no-default-excludes", *flags).code, 0)
         self.assertEqual(self.argus("check", *flags).code, 0)
 
 

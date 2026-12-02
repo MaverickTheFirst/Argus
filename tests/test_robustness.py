@@ -20,7 +20,7 @@ class TestCLIRobustness(ArgusCase):
         self.assertEqual(r.code, 1)
         for l in r.out.splitlines():
             if l:
-                self.assertTrue(l.startswith(("Scanning", "Added: ", "Summary: ")), repr(l))
+                self.assertTrue(l.startswith(("Scanning", "Exclusions: ", "Added: ", "Summary: ")), repr(l))
 
     def test_terminal_escape_sequences_in_names_are_neutralised(self):
         self.init()

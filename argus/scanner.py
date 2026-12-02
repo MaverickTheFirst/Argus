@@ -6,6 +6,26 @@ import os
 import stat
 from pathlib import Path
 
+DEFAULT_EXCLUDES = (
+    "*.log",
+    "*.tmp",
+    "*.temp",
+    "*.swp",
+    "*.swo",
+    "*~",
+    "*.pyc",
+    "*.pyo",
+    "__pycache__",
+    ".cache",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".sass-cache",
+    ".parcel-cache",
+    ".DS_Store",
+    "Thumbs.db",
+)
+
 
 def is_excluded(name, patterns):
     """Return True if a file or folder name matches any exclusion pattern."""

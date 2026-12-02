@@ -12,19 +12,30 @@ from .formatting import safe
 from .models import Changes, InitResult
 
 
-def create_baseline(directory, baseline_path, key_path, exclude=()):
+def merge_excludes(exclude=(), include_defaults=True):
+    """Combine default dynamic-file exclusions with user patterns, preserving order."""
+    patterns = list(scanner.DEFAULT_EXCLUDES) if include_defaults else []
+    for pat in exclude:
+        if pat not in patterns:
+            patterns.append(pat)
+    return patterns
+
+
+def create_baseline(directory, baseline_path, key_path, exclude=(), skip_paths=(), include_defaults=True):
     """Create and sign a new baseline for a directory."""
     if os.path.exists(baseline_path):
         raise BaselineExistsError(f"Baseline {baseline_path} already exists. Use 'update' to replace it.")
     if not os.path.isdir(directory):
         raise ArgusError(f"{directory} is not a directory.")
 
+    effective_exclude = merge_excludes(exclude, include_defaults=include_defaults)
     key_created = not os.path.exists(key_path)
     key = keys.create_key(key_path) if key_created else keys.load_key(key_path)
 
-    files, unreadable = scanner.scan(directory, exclude, [baseline_path, key_path])
+    skip = [baseline_path, key_path, *skip_paths]
+    files, unreadable = scanner.scan(directory, effective_exclude, skip)
     try:
-        baseline.save_baseline(files, baseline_path, directory, exclude, key, overwrite=False)
+        baseline.save_baseline(files, baseline_path, directory, effective_exclude, key, overwrite=False)
     except FileExistsError:
         raise BaselineExistsError(f"Baseline {baseline_path} already exists. Use 'update' to replace it.")
     return InitResult(len(files), unreadable, key_created)
