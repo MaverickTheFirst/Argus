@@ -44,8 +44,7 @@ with it is detected. Pure Python 3, no dependencies.
 - Linux or another Unix-like system. Argus uses Unix file ownership and
   permission details; see [Windows](#windows) for what carries over there.
 
-There is nothing to install: copy `argus.py` and `argus_core.py` into the same folder and
-run `argus.py`.
+There is nothing to install: copy the `argus/` package folder and run `python3 -m argus`.
 
 ### Windows
 
@@ -60,22 +59,22 @@ parts do not carry over:
   Windows, so Argus skips its Unix permission warning there. Protect the key with NTFS
   permissions instead, for example with `icacls`.
 - **Scheduling:** the systemd timer is Linux-only. Use Task Scheduler to run
-  `argus.py check` on Windows.
+  `python3 -m argus check` on Windows.
 - **Tests:** the test suite assumes Unix permission behaviour, so the permission
-  test will fail on Windows.
+  tests will fail on Windows.
 - **Directory junctions** may not be recognised as links, so they could be followed.
 
 ## Quick start
 
 ```bash
 # 1. Take a baseline of a directory you currently trust
-python3 argus.py init /path/to/directory
+python3 -m argus init /path/to/directory
 
 # 2. Later, check whether anything has changed
-python3 argus.py check
+python3 -m argus check
 
 # 3. After reviewing legitimate changes, accept them as the new baseline
-python3 argus.py update
+python3 -m argus update
 ```
 
 The first `init` also creates a secret key file, `argus.key`, in the current
@@ -90,7 +89,7 @@ Scans `DIRECTORY`, creates the baseline, and signs it. If no key file exists yet
 new random 32-byte key is generated with owner-only permissions (`0600`).
 
 ```bash
-python3 argus.py init /etc/myapp --exclude "*.log" --exclude __pycache__
+python3 -m argus init /etc/myapp --exclude "*.log" --exclude __pycache__
 ```
 
 | Option | Meaning |
@@ -131,7 +130,7 @@ them if they are inside, but it is cleaner and safer to keep them apart.
 ## Example
 
 ```
-$ python3 argus.py init ~/test_folder --exclude "*.log"
+$ python3 -m argus init ~/test_folder --exclude "*.log"
 Created key argus.key. Keep a copy somewhere safe, away from this machine.
 Baseline created: 3 entries -> baseline.json
 
@@ -139,7 +138,7 @@ $ echo "tampered" > ~/test_folder/a.txt
 $ touch ~/test_folder/new.txt
 $ chmod 777 ~/test_folder/sub/b.txt
 
-$ python3 argus.py check
+$ python3 -m argus check
 Scanning '/home/you/test_folder'
 Exclusions: '*.log'
 Modified: '/home/you/test_folder/a.txt'
@@ -155,7 +154,7 @@ $ echo $?
 If someone edits `baseline.json` to hide a change:
 
 ```
-$ python3 argus.py check
+$ python3 -m argus check
 ALERT: Baseline authentication FAILED: the file was modified, or a different key is being used. Do not trust this baseline.
 ```
 
@@ -238,7 +237,7 @@ Description=Argus integrity check
 [Service]
 Type=oneshot
 WorkingDirectory=%h/argus
-ExecStart=/usr/bin/python3 %h/argus/argus.py check --baseline %h/argus/baseline.json --key %h/argus/argus.key --log %h/argus/argus.log
+ExecStart=/usr/bin/python3 -m argus check --baseline %h/argus/baseline.json --key %h/argus/argus.key --log %h/argus/argus.log
 ```
 
 Create `~/.config/systemd/user/argus-check.timer`:
@@ -281,11 +280,21 @@ baseline.
 
 ## Project files
 
-| File | Purpose |
+| File / Directory | Purpose |
 |---|---|
-| `argus.py` | The command-line front end: commands, output, logging, exit codes |
-| `argus_core.py` | The logic: scanning, signing, comparing. It never prints or prompts, so other front ends can reuse it |
-| `test_argus.py` | The test suite |
+| `argus/__init__.py` | Public core API exports |
+| `argus/__main__.py` | Entry point for `python3 -m argus` |
+| `argus/cli.py` | Argument parsing, commands (`init`, `check`, `update`), and exit codes |
+| `argus/reporting.py` | Terminal output, confirmation prompts, and UTC audit logging |
+| `argus/operations.py` | High-level core workflows (no printing, prompting, or exiting) |
+| `argus/scanner.py` | Directory traversal, exclusion matching, and SHA-256 file recording |
+| `argus/baseline.py` | Canonical JSON serialization, HMAC-SHA256 signing, atomic save, and verification |
+| `argus/compare.py` | Baseline comparison, rename pairing, and metadata diffing |
+| `argus/keys.py` | HMAC key generation, loading, and permission checks |
+| `argus/models.py` | Data classes (`Changes`, `InitResult`) |
+| `argus/exceptions.py` | Custom exceptions (`ArgusError`, `TamperError`, `RootMissingError`, `BaselineExistsError`) |
+| `argus/formatting.py` | Safe name quoting and metadata display formatting |
+| `tests/` | Modular test suite covering each component and end-to-end CLI behavior |
 | `baseline.json` | Generated: the signed baseline |
 | `argus.key` | Generated: the secret HMAC key |
 | `argus.log` | Generated: the audit log |

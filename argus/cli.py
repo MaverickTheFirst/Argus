@@ -1,83 +1,25 @@
+"""Command-line interface front end for Argus.
+
+Exit codes:
+    0 = clean
+    1 = integrity problem found (or update declined)
+    2 = the tool could not do its job
+"""
+
 import argparse
 import logging
 import sys
-import time
 from pathlib import Path
 
-from argus_core import (
-    ArgusError, TamperError, RootMissingError,
-    safe, key_permission_warning,
-    create_baseline, open_baseline, compare_to_baseline, accept_changes,
-)
-
-# Exit codes: 0 = clean, 1 = integrity problem found, 2 = the tool could not do its job
-# This file is the command-line front end: printing, prompts, logging and exit codes.
-# All scanning, signing and comparing lives in argus_core.py.
-
-log = logging.getLogger("argus")
-# without this, log calls made before main() attaches a file handler would print to stderr
-log.addHandler(logging.NullHandler())
+from .exceptions import ArgusError, RootMissingError, TamperError
+from .formatting import safe
+from .keys import key_permission_warning
+from .operations import accept_changes, compare_to_baseline, create_baseline, open_baseline
+from .reporting import add_log_handler, confirm, emit, log, report_changes
 
 
-# ---------------------------------------------------------------- output and logging
-
-# Print a line and also record it in the log.
-def emit(message, level=logging.WARNING):
-    print(message)
-    log.log(level, message)
-
-
-# Attach a file handler that writes timestamped (UTC) lines to the log file.
-def add_log_handler(log_path):
-    handler = logging.FileHandler(log_path, encoding="utf-8")
-    formatter = logging.Formatter("%(asctime)s UTC %(levelname)s %(message)s")
-    formatter.converter = time.gmtime
-    handler.setFormatter(formatter)
-    log.setLevel(logging.INFO)
-    log.addHandler(handler)
-    return handler
-
-
-# Print every difference. Returns True if anything changed.
-def report_changes(changes):
-    for p in changes.modified:
-        emit(f"Modified: {safe(p)}")
-    for p in changes.added:
-        emit(f"Added: {safe(p)}")
-    for p in changes.deleted:
-        emit(f"Deleted: {safe(p)}")
-    for old, new in changes.renamed:
-        emit(f"Renamed: {safe(old)} -> {safe(new)}")
-    for p, diffs in sorted(changes.meta.items()):
-        print(f"Metadata: {safe(p)}")
-        for d in diffs:
-            print(f"    {d}")
-        log.warning("Metadata: %s (%s)", safe(p), "; ".join(diffs))
-    for p, why in sorted(changes.unreadable.items()):
-        emit(f"Unreadable: {safe(p)} ({why})")
-
-    if changes.has_changes:
-        print()
-        emit(f"Summary: {len(changes.modified)} modified, {len(changes.added)} added, "
-             f"{len(changes.deleted)} deleted, {len(changes.renamed)} renamed, "
-             f"{len(changes.meta)} metadata, {len(changes.unreadable)} unreadable.",
-             logging.INFO)
-    return changes.has_changes
-
-
-# Ask a yes/no question; anything but yes (or a closed input) counts as no.
-def confirm(question):
-    try:
-        answer = input(f"{question} [y/N] ")
-    except EOFError:
-        return False
-    return answer.strip().lower() in ("y", "yes")
-
-
-# ---------------------------------------------------------------- commands
-
-# Create a signed baseline for a directory.
 def cmd_init(args):
+    """Create a signed baseline for a directory."""
     result = create_baseline(args.directory, args.baseline, args.key, args.exclude)
     if result.key_created:
         print(f"Created key {args.key}. Keep a copy somewhere safe, away from this machine.")
@@ -90,8 +32,8 @@ def cmd_init(args):
     return 2 if result.unreadable else 0
 
 
-# Compare the directory against the baseline. Returns 0 clean, 1 changes, 2 problem.
 def cmd_check(args):
+    """Compare the directory against the baseline. Returns 0 clean, 1 changes, 2 problem."""
     payload, _ = open_baseline(args.baseline, args.key)
     emit(f"Scanning {safe(payload['root'])}", logging.INFO)
     if payload["exclude"]:
@@ -112,8 +54,8 @@ def cmd_check(args):
     return 0
 
 
-# Show the differences and, once confirmed, save the current state as the new baseline.
 def cmd_update(args):
+    """Show the differences and, once confirmed, save the current state as the new baseline."""
     payload, key = open_baseline(args.baseline, args.key)
     new_scan, changes = compare_to_baseline(payload, [args.baseline, args.key])
 
@@ -131,10 +73,8 @@ def cmd_update(args):
     return 2 if changes.unreadable else 0
 
 
-# ---------------------------------------------------------------- entry point
-
-# Run the chosen command and turn every outcome into an exit code.
 def run(args):
+    """Run the chosen command and turn every outcome into an exit code."""
     warning = key_permission_warning(args.key)
     if warning:
         print(f"WARNING: {warning}", file=sys.stderr)
@@ -157,8 +97,8 @@ def run(args):
         return 2
 
 
-# Define the commands, set up logging, and run the chosen command.
-def main(argv=None):
+def build_parser():
+    """Build and return the Argus CLI argument parser."""
     parser = argparse.ArgumentParser(description="Argus: file integrity checker")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -180,6 +120,12 @@ def main(argv=None):
         p.add_argument("--key", default="argus.key", help="HMAC key file path")
         p.add_argument("--log", default="argus.log", help="log file path")
 
+    return parser
+
+
+def main(argv=None):
+    """Parse CLI arguments, set up logging, and run the chosen command."""
+    parser = build_parser()
     args = parser.parse_args(argv)
 
     try:
@@ -196,7 +142,3 @@ def main(argv=None):
     finally:
         log.removeHandler(handler)
         handler.close()
-
-
-if __name__ == "__main__":
-    sys.exit(main())
