@@ -122,6 +122,18 @@ Only a `y` or `yes` replaces the baseline. Use `--yes` to skip the question
 (for example in a script). `update` always uses the directory and exclusions stored
 in the baseline; to change them, delete the baseline and run `init` again.
 
+### `gui`
+
+Launches the PySide6 desktop interface (`python3 -m argus gui` or
+`python3 -m argus.gui`). Supports non-blocking baseline creation, integrity checks,
+and updates, filterable change tables, a severity-highlighted audit log viewer,
+dark/light theme switching, expandable exclusions, and persistent window mode
+(`F11` toggles fullscreen; window mode and geometry are remembered across launches).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--theme {dark,light}` | `dark` | Initial color theme |
+
 ### Options available on every command
 
 | Option | Default | Meaning |
@@ -136,7 +148,7 @@ them if they are inside, but it is cleaner and safer to keep them apart.
 ## Example
 
 ```
-$ python3 -m argus init ~/test_folder --exclude "*.log"
+$ python3 -m argus init ~/test_folder --no-default-excludes --exclude "*.log"
 Created key argus.key. Keep a copy somewhere safe, away from this machine.
 Baseline created: 3 entries -> baseline.json
 
@@ -297,7 +309,7 @@ baseline.
 |---|---|
 | `argus/__init__.py` | Public core API exports |
 | `argus/__main__.py` | Entry point for `python3 -m argus` |
-| `argus/cli.py` | Argument parsing, commands (`init`, `check`, `update`), and exit codes |
+| `argus/cli.py` | Argument parsing, commands (`init`, `check`, `update`, `gui`), and exit codes |
 | `argus/reporting.py` | Terminal output, confirmation prompts, and UTC audit logging |
 | `argus/operations.py` | High-level core workflows (no printing, prompting, or exiting) |
 | `argus/scanner.py` | Directory traversal, exclusion matching, and SHA-256 file recording |
