@@ -1,59 +1,108 @@
-"""Vector-drawn Argus emblem and window icon using Qt's QPainter."""
+"""True vector SVG icons and Argus brand mark rendered via QtSvg."""
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtGui import QIcon, QIconEngine, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtSvgWidgets import QSvgWidget
+
+ARGUS_SHIELD_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 2.2 L31.7 7.2 C31.7 20.2 25.9 28.8 18 33.8 C10.1 28.8 4.3 20.2 4.3 7.2 Z"
+        fill="url(#shieldGrad)" stroke="#93c5fd" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M9 17 Q18 9.4 27 17 Q18 24.6 9 17 Z"
+        fill="#090d16" stroke="#e0f2fe" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="18" cy="17" r="3.2" fill="#38bdf8"/>
+  <circle cx="18" cy="17" r="1.25" fill="#f8fafc"/>
+</svg>"""
+
+SUN_SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+     stroke="{color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="4"/>
+  <path d="M12 2v2"/>
+  <path d="M12 20v2"/>
+  <path d="m4.93 4.93 1.41 1.41"/>
+  <path d="m17.66 17.66 1.41 1.41"/>
+  <path d="M2 12h2"/>
+  <path d="M20 12h2"/>
+  <path d="m6.34 17.66-1.41 1.41"/>
+  <path d="m19.07 4.93-1.41 1.41"/>
+</svg>"""
+
+MOON_SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+     stroke="{color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+</svg>"""
+
+
+class SvgIconEngine(QIconEngine):
+    """QIconEngine that renders inline SVG directly onto the target paint device."""
+
+    def __init__(self, svg_text):
+        super().__init__()
+        self._svg_text = svg_text
+        self._renderer = QSvgRenderer(QByteArray(svg_text.encode("utf-8")))
+
+    def paint(self, painter, rect, mode, state):
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        side = min(rect.width(), rect.height())
+        x = rect.x() + (rect.width() - side) / 2.0
+        y = rect.y() + (rect.height() - side) / 2.0
+        self._renderer.render(painter, QRectF(x, y, side, side))
+        painter.restore()
+
+    def pixmap(self, size, mode, state):
+        pixmap = QPixmap(size)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        self.paint(painter, pixmap.rect(), mode, state)
+        painter.end()
+        return pixmap
+
+    def clone(self):
+        return SvgIconEngine(self._svg_text)
 
 
 def create_argus_pixmap(size=36):
-    """Render a crisp geometric shield-and-eye Argus emblem at 2x device pixel ratio."""
+    """Render the Argus shield-and-eye SVG emblem into a crisp QPixmap."""
     dpr = 2
-    px = size * dpr
-    pixmap = QPixmap(px, px)
+    pixmap = QPixmap(size * dpr, size * dpr)
     pixmap.setDevicePixelRatio(dpr)
     pixmap.fill(Qt.transparent)
-
+    renderer = QSvgRenderer(QByteArray(ARGUS_SHIELD_SVG.encode("utf-8")))
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing, True)
-    painter.scale(dpr, dpr)
-
-    # Shield silhouette
-    s = size
-    shield = QPainterPath()
-    shield.moveTo(s * 0.50, s * 0.06)
-    shield.lineTo(s * 0.88, s * 0.20)
-    shield.cubicTo(s * 0.88, s * 0.56, s * 0.72, s * 0.80, s * 0.50, s * 0.94)
-    shield.cubicTo(s * 0.28, s * 0.80, s * 0.12, s * 0.56, s * 0.12, s * 0.20)
-    shield.closeSubpath()
-
-    grad = QLinearGradient(0, 0, s, s)
-    grad.setColorAt(0.0, QColor("#2563eb"))
-    grad.setColorAt(1.0, QColor("#0ea5e9"))
-    painter.fillPath(shield, grad)
-
-    painter.setPen(QPen(QColor("#93c5fd"), 1.3))
-    painter.drawPath(shield)
-
-    # Stylized Argus eye inside the shield
-    eye = QPainterPath()
-    eye.moveTo(s * 0.25, s * 0.47)
-    eye.quadTo(QPointF(s * 0.50, s * 0.26), QPointF(s * 0.75, s * 0.47))
-    eye.quadTo(QPointF(s * 0.50, s * 0.68), QPointF(s * 0.25, s * 0.47))
-    eye.closeSubpath()
-    painter.fillPath(eye, QColor("#090d16"))
-    painter.setPen(QPen(QColor("#e0f2fe"), 1.2))
-    painter.drawPath(eye)
-
-    # Iris & pupil
-    painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor("#38bdf8"))
-    painter.drawEllipse(QRectF(s * 0.41, s * 0.38, s * 0.18, s * 0.18))
-    painter.setBrush(QColor("#f8fafc"))
-    painter.drawEllipse(QRectF(s * 0.465, s * 0.435, s * 0.07, s * 0.07))
-
+    renderer.render(painter, QRectF(0, 0, size, size))
     painter.end()
     return pixmap
 
 
+def create_argus_logo_widget(size=36, parent=None):
+    """Return a live vector QSvgWidget displaying the Argus shield-and-eye emblem."""
+    widget = QSvgWidget(parent)
+    widget.load(QByteArray(ARGUS_SHIELD_SVG.encode("utf-8")))
+    widget.setFixedSize(size, size)
+    widget.setStyleSheet("background: transparent;")
+    return widget
+
+
 def create_argus_icon():
-    """Return a QIcon containing the Argus shield emblem."""
-    return QIcon(create_argus_pixmap(40))
+    """Return a vector QIcon containing the Argus shield emblem."""
+    return QIcon(SvgIconEngine(ARGUS_SHIELD_SVG))
+
+
+def create_sun_icon(color="#e2e8f0", size=20):
+    """Return a vector hollow sun outline QIcon for light mode."""
+    del size  # SVG renders at any requested target size dynamically
+    return QIcon(SvgIconEngine(SUN_SVG_TEMPLATE.format(color=color)))
+
+
+def create_moon_icon(color="#0f172a", size=20):
+    """Return a vector hollow crescent moon outline QIcon for dark mode."""
+    del size  # SVG renders at any requested target size dynamically
+    return QIcon(SvgIconEngine(MOON_SVG_TEMPLATE.format(color=color)))

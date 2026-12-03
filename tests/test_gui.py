@@ -283,7 +283,9 @@ class TestMainWindowWorkflow(ArgusCase):
 
     def test_toggle_light_and_dark_themes(self):
         self.assertEqual(self.win.theme_name, "dark")
-        self.assertEqual(self.win.theme_btn.text(), "Light Mode")
+        self.assertEqual(self.win.theme_btn.text(), "")
+        self.assertFalse(self.win.theme_btn.icon().isNull())
+        self.assertEqual(self.win.theme_btn.toolTip(), "Switch to light mode")
 
         self.write("a.txt", "one\n")
         self.win.start_init(str(self.tree), self.baseline, self.key)
@@ -294,11 +296,15 @@ class TestMainWindowWorkflow(ArgusCase):
 
         self.win.theme_btn.click()
         self.assertEqual(self.win.theme_name, "light")
-        self.assertEqual(self.win.theme_btn.text(), "Dark Mode")
+        self.assertEqual(self.win.theme_btn.text(), "")
+        self.assertFalse(self.win.theme_btn.icon().isNull())
+        self.assertEqual(self.win.theme_btn.toolTip(), "Switch to dark mode")
         self.assertIn("#f1f5f9", get_app().styleSheet())
         self.assertIn("#b91c1c", self.win.changes_view.banner_title.styleSheet())
 
         self.win.theme_btn.click()
         self.assertEqual(self.win.theme_name, "dark")
-        self.assertEqual(self.win.theme_btn.text(), "Light Mode")
+        self.assertEqual(self.win.theme_btn.text(), "")
+        self.assertFalse(self.win.theme_btn.icon().isNull())
+        self.assertEqual(self.win.theme_btn.toolTip(), "Switch to light mode")
         self.assertIn("#090d16", get_app().styleSheet())

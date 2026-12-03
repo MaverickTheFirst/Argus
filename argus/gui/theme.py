@@ -295,6 +295,12 @@ QPushButton#iconButton {{
     background-color: {t["bg_icon_btn"]};
 }}
 
+QPushButton#themeButton {{
+    padding: 0px;
+    background-color: {t["bg_icon_btn"]};
+    border-radius: 8px;
+}}
+
 QPushButton#primaryButton {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2563eb, stop:1 #1d4ed8);
     border: 1px solid #3b82f6;

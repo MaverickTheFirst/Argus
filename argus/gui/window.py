@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -27,7 +27,7 @@ from ..keys import key_permission_warning
 from ..operations import accept_changes, compare_to_baseline, create_baseline, open_baseline
 from ..reporting import log
 from .audit import audit_session, log_changes, log_outcome
-from .branding import create_argus_icon, create_argus_pixmap
+from .branding import create_argus_icon, create_argus_logo_widget, create_moon_icon, create_sun_icon
 from .changes_view import ChangesWidget
 from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
@@ -98,10 +98,8 @@ class ArgusMainWindow(QMainWindow):
         layout.setContentsMargins(20, 12, 20, 12)
         layout.setSpacing(14)
 
-        logo_label = QLabel()
-        logo_label.setPixmap(create_argus_pixmap(34))
-        logo_label.setFixedSize(36, 36)
-        layout.addWidget(logo_label)
+        logo_widget = create_argus_logo_widget(36, parent=bar)
+        layout.addWidget(logo_widget)
 
         brand_col = QVBoxLayout()
         brand_col.setContentsMargins(0, 0, 0, 0)
@@ -133,8 +131,10 @@ class ArgusMainWindow(QMainWindow):
 
         layout.addStretch()
 
-        self.theme_btn = QPushButton("Light Mode")
-        self.theme_btn.setObjectName("iconButton")
+        self.theme_btn = QPushButton()
+        self.theme_btn.setObjectName("themeButton")
+        self.theme_btn.setFixedSize(36, 36)
+        self.theme_btn.setIconSize(QSize(20, 20))
         self.theme_btn.setCursor(Qt.PointingHandCursor)
         self.theme_btn.setToolTip("Switch between dark and light themes")
         self.theme_btn.clicked.connect(self.toggle_theme)
@@ -294,7 +294,16 @@ class ArgusMainWindow(QMainWindow):
         else:
             self.setStyleSheet(stylesheet)
 
-        self.theme_btn.setText("Light Mode" if theme_name == "dark" else "Dark Mode")
+        theme = get_theme(theme_name)
+        self.theme_btn.setText("")
+        if theme_name == "dark":
+            self.theme_btn.setIcon(create_sun_icon(theme["text_primary"]))
+            self.theme_btn.setToolTip("Switch to light mode")
+            self.theme_btn.setAccessibleName("Switch to light mode")
+        else:
+            self.theme_btn.setIcon(create_moon_icon(theme["text_primary"]))
+            self.theme_btn.setToolTip("Switch to dark mode")
+            self.theme_btn.setAccessibleName("Switch to dark mode")
         self.changes_view.set_theme(theme_name)
         self.log_view.set_theme(theme_name)
         self._set_status_pill(*self._last_pill)
