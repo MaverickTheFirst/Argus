@@ -212,8 +212,25 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertFalse(self.win.update_btn.icon().isNull())
         self.assertEqual(self.win.check_btn.objectName(), "primaryButton")
         self.assertFalse(self.win.check_btn.icon().isNull())
+        for btn in (self.win.base_browse_btn, self.win.key_browse_btn, self.win.log_browse_btn):
+            self.assertEqual(btn.text(), "")
+            self.assertFalse(btn.icon().isNull())
         self.assertIn("No Baseline Loaded", self.win.changes_view.banner_title.text())
         self.assertEqual(self.win.info_root.text(), "—")
+
+    def test_sidebar_headers_are_single_line_and_left_aligned(self):
+        from PySide6.QtWidgets import QLabel
+        self.win.show()
+        get_app().processEvents()
+        headers = [l for l in self.win.findChildren(QLabel) if l.objectName() == "sectionHeader"]
+        subheaders = [l for l in self.win.findChildren(QLabel)
+                      if l.objectName() == "fieldLabel" and l.text() in ("Tracked Entries", "Baseline")]
+        self.assertEqual(len(headers), 2)
+        self.assertEqual(len(subheaders), 2)
+        for h, sub in zip(headers, subheaders):
+            self.assertFalse(h.wordWrap())
+            self.assertEqual(h.x(), sub.x())
+            self.assertLessEqual(h.height(), 32)
 
     def test_init_check_detect_and_update_workflow(self):
         self.write("a.txt", "one\n")
@@ -379,3 +396,23 @@ class TestMainWindowWorkflow(ArgusCase):
         self.win.toggle_fullscreen()
         get_app().processEvents()
         self.assertFalse(self.win.isFullScreen())
+
+    def test_exclusions_more_link_expands_and_collapses(self):
+        self.write("a.txt")
+        self.win.start_init(str(self.tree), self.baseline, self.key)
+        wait_for_window(self.win)
+        self.win.show()
+        get_app().processEvents()
+
+        self.assertTrue(self.win.exclusions_toggle_btn.isVisible())
+        self.assertRegex(self.win.exclusions_toggle_btn.text(), r"^\+\d+ more$")
+        self.assertNotIn("more)", self.win.info_exclusions.text())
+        self.assertNotIn("Thumbs.db", self.win.info_exclusions.text())
+
+        self.win.exclusions_toggle_btn.click()
+        self.assertIn("Thumbs.db", self.win.info_exclusions.text())
+        self.assertEqual(self.win.exclusions_toggle_btn.text(), "Show less")
+
+        self.win.exclusions_toggle_btn.click()
+        self.assertNotIn("Thumbs.db", self.win.info_exclusions.text())
+        self.assertRegex(self.win.exclusions_toggle_btn.text(), r"^\+\d+ more$")

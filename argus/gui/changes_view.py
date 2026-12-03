@@ -34,13 +34,13 @@ class ChangesWidget(QWidget):
         self._last_banner = ("neutral", "Ready", "Initialize a baseline or run Check Integrity to verify files.")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(18)
 
         self.banner = QFrame()
         banner_layout = QVBoxLayout(self.banner)
-        banner_layout.setContentsMargins(16, 12, 16, 12)
-        banner_layout.setSpacing(4)
+        banner_layout.setContentsMargins(20, 16, 20, 16)
+        banner_layout.setSpacing(6)
         self.banner_title = QLabel("Ready")
         self.banner_detail = QLabel("Initialize a baseline or run Check Integrity to inspect your monitored directory.")
         self.banner_detail.setWordWrap(True)
@@ -49,7 +49,7 @@ class ChangesWidget(QWidget):
         layout.addWidget(self.banner)
 
         filter_row = QHBoxLayout()
-        filter_row.setSpacing(6)
+        filter_row.setSpacing(8)
         self._filter_group = QButtonGroup(self)
         self._filter_group.setExclusive(True)
         self._filter_buttons = {}
@@ -81,7 +81,7 @@ class ChangesWidget(QWidget):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(36)
+        self.table.verticalHeader().setDefaultSectionSize(44)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.Stretch)
@@ -89,6 +89,8 @@ class ChangesWidget(QWidget):
         layout.addWidget(self.table, 1)
 
         self._mono_font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        if self._mono_font.pointSize() > 0:
+            self._mono_font.setPointSize(self._mono_font.pointSize() + 1)
         self.set_banner("neutral", "Ready", "Initialize a baseline or run Check Integrity to verify files.")
         self._update_chip_labels()
 
@@ -108,10 +110,10 @@ class ChangesWidget(QWidget):
             f"border-left: 4px solid {accent}; border-radius: 10px; }}"
         )
         self.banner_title.setStyleSheet(
-            f"font-size: 15px; font-weight: 700; color: {fg}; border: none; background: transparent;"
+            f"font-size: 17px; font-weight: 700; color: {fg}; border: none; background: transparent;"
         )
         self.banner_detail.setStyleSheet(
-            f"font-size: 13px; color: {theme['banner_detail']}; border: none; background: transparent;"
+            f"font-size: 14px; color: {theme['banner_detail']}; border: none; background: transparent;"
         )
         self.banner_title.setText(title)
         self.banner_detail.setText(detail)

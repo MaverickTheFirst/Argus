@@ -58,6 +58,11 @@ CHECK_SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 
   <path d="m9 12 2 2 4-4"/>
 </svg>"""
 
+FOLDER_SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+     stroke="{color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+</svg>"""
+
 
 class SvgIconEngine(QIconEngine):
     """QIconEngine that renders inline SVG directly onto the target paint device."""
@@ -142,3 +147,8 @@ def create_update_icon(color="#0f172a"):
 def create_check_icon(color="#ffffff"):
     """Return a vector shield-check QIcon with trailing horizontal breathing room."""
     return QIcon(SvgIconEngine(CHECK_SVG_TEMPLATE.format(color=color), align_left=True))
+
+
+def create_folder_icon(color="#e2e8f0"):
+    """Return a centered vector folder-browse QIcon."""
+    return QIcon(SvgIconEngine(FOLDER_SVG_TEMPLATE.format(color=color)))

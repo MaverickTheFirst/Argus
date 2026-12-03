@@ -141,7 +141,7 @@ QMainWindow, QDialog {{
     background-color: {t["bg_window"]};
     color: {t["text_primary"]};
     font-family: "Inter", "Segoe UI", "Ubuntu", "Noto Sans", sans-serif;
-    font-size: 13px;
+    font-size: 14px;
 }}
 
 QWidget {{
@@ -165,19 +165,22 @@ QLabel#appSubtitle {{
 }}
 
 QLabel#dialogTitle {{
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     color: {t["text_bright"]};
 }}
 
 QLabel#dialogSubtitle {{
-    font-size: 12px;
+    font-size: 13px;
     color: {t["text_secondary"]};
 }}
 
 /* Left Sidebar */
-QFrame#sidebar {{
+QFrame#sidebar, QScrollArea#sidebarScroll, QWidget#sidebarInner {{
     background-color: {t["bg_sidebar"]};
+}}
+
+QFrame#sidebar {{
     border-right: 1px solid {t["border_subtle"]};
 }}
 
@@ -188,28 +191,41 @@ QFrame#card {{
 }}
 
 QLabel#sectionHeader {{
-    color: {t["text_muted"]};
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
+    color: {t["text_bright"]};
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    padding: 0px;
+    margin: 0px;
+    border: none;
+}}
+
+QFrame#sectionDivider {{
+    background-color: {t["border_card"]};
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
 }}
 
 QLabel#fieldLabel {{
-    color: {t["text_secondary"]};
-    font-size: 12px;
-    font-weight: 600;
+    color: {t["text_bright"]};
+    font-size: 14px;
+    font-weight: 700;
+    padding: 0px;
+    margin: 0px;
+    border: none;
 }}
 
 QLabel#kpiValue {{
-    color: {t["text_bright"]};
-    font-size: 20px;
+    color: {t["text_detail"]};
+    font-size: 18px;
     font-weight: 700;
 }}
 
 QLabel#monoValue {{
     color: {t["text_detail"]};
     font-family: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace;
-    font-size: 12px;
+    font-size: 13px;
 }}
 
 /* Inputs */
@@ -217,7 +233,8 @@ QLineEdit, QPlainTextEdit, QListWidget, QComboBox {{
     background-color: {t["bg_input"]};
     border: 1px solid {t["border_input"]};
     border-radius: 8px;
-    padding: 7px 10px;
+    padding: 9px 12px;
+    font-size: 14px;
     color: {t["text_bright"]};
     selection-background-color: #2563eb;
     selection-color: #ffffff;
@@ -272,12 +289,30 @@ QPushButton:disabled {{
 }}
 
 QPushButton#iconButton {{
-    padding: 6px 10px;
-    font-size: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
     background-color: {t["bg_icon_btn"]};
 }}
 
-QPushButton#themeButton {{
+QPushButton#linkButton {{
+    background: transparent;
+    border: none;
+    padding: 0px;
+    margin: 0px;
+    color: {t["text_accent"]};
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+}}
+
+QPushButton#linkButton:hover {{
+    background: transparent;
+    border: none;
+    color: {t["text_bright"]};
+    text-decoration: underline;
+}}
+
+QPushButton#themeButton, QPushButton#browseButton {{
     padding: 0px;
     background-color: {t["bg_icon_btn"]};
     border-radius: 8px;
@@ -343,9 +378,9 @@ QPushButton#updateButton:disabled {{
 QPushButton[filterChip="true"] {{
     background-color: {t["bg_chip"]};
     border: 1px solid {t["border_card"]};
-    border-radius: 15px;
-    padding: 5px 13px;
-    font-size: 12px;
+    border-radius: 16px;
+    padding: 6px 14px;
+    font-size: 13px;
     font-weight: 600;
     color: {t["text_secondary"]};
 }}
@@ -373,11 +408,11 @@ QTabBar::tab {{
     background-color: transparent;
     border: 1px solid transparent;
     border-bottom: 2px solid transparent;
-    padding: 9px 18px;
-    margin-right: 6px;
+    padding: 11px 22px;
+    margin-right: 8px;
     color: {t["text_muted"]};
     font-weight: 700;
-    font-size: 13px;
+    font-size: 14px;
 }}
 
 QTabBar::tab:hover {{
@@ -398,11 +433,12 @@ QTableWidget {{
     gridline-color: transparent;
     selection-background-color: {t["bg_table_sel"]};
     selection-color: {t["text_bright"]};
+    font-size: 14px;
     outline: 0;
 }}
 
 QTableWidget::item {{
-    padding: 6px 10px;
+    padding: 9px 14px;
     border-bottom: 1px solid {t["border_row"]};
 }}
 
@@ -411,8 +447,8 @@ QHeaderView::section {{
     color: {t["text_secondary"]};
     border: none;
     border-bottom: 1px solid {t["border_card"]};
-    padding: 9px 12px;
-    font-size: 11px;
+    padding: 11px 14px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
 }}

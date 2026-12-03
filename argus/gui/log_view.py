@@ -65,11 +65,11 @@ class LogViewerWidget(QWidget):
         self._log_path = log_path
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(16)
 
         controls = QHBoxLayout()
-        controls.setSpacing(8)
+        controls.setSpacing(10)
         level_label = QLabel("Severity:")
         level_label.setObjectName("fieldLabel")
         controls.addWidget(level_label)
@@ -97,7 +97,10 @@ class LogViewerWidget(QWidget):
 
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
-        self.text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        if mono.pointSize() > 0:
+            mono.setPointSize(mono.pointSize() + 1)
+        self.text.setFont(mono)
         self._highlighter = AuditLogHighlighter(self.text.document())
         layout.addWidget(self.text, 1)
 

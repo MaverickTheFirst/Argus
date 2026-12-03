@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -31,6 +32,7 @@ from .branding import (
     create_argus_icon,
     create_argus_logo_widget,
     create_check_icon,
+    create_folder_icon,
     create_moon_icon,
     create_plus_icon,
     create_sun_icon,
@@ -51,11 +53,13 @@ class ArgusMainWindow(QMainWindow):
         super().__init__(parent)
         self.setWindowTitle("ARGUS — File Integrity Checker")
         self.setWindowIcon(create_argus_icon())
-        self.resize(1140, 720)
+        self.resize(1240, 760)
         self.setMinimumSize(900, 580)
 
         self._worker = None
         self._theme_name = theme
+        self._active_excludes = []
+        self._exclusions_expanded = False
         self._settings = settings if settings is not None else QSettings("Argus", "Argus")
         self._restoring_state = False
 
@@ -83,7 +87,7 @@ class ArgusMainWindow(QMainWindow):
 
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(18, 16, 18, 16)
+        content_layout.setContentsMargins(24, 22, 24, 22)
         content_layout.setSpacing(0)
 
         self.tabs = QTabWidget()
@@ -107,30 +111,30 @@ class ArgusMainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("topBar")
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(20, 12, 20, 12)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(16)
 
-        logo_widget = create_argus_logo_widget(36, parent=bar)
+        logo_widget = create_argus_logo_widget(48, parent=bar)
         layout.addWidget(logo_widget)
 
         brand_col = QVBoxLayout()
         brand_col.setContentsMargins(0, 0, 0, 0)
-        brand_col.setSpacing(1)
+        brand_col.setSpacing(2)
 
         self.app_title = QLabel("ARGUS")
         self.app_title.setObjectName("appTitle")
-        title_font = QFont("Montserrat", 19)
+        title_font = QFont("Montserrat", 25)
         title_font.setStyleHint(QFont.SansSerif)
         title_font.setWeight(QFont.Weight.Black)
-        title_font.setLetterSpacing(QFont.AbsoluteSpacing, 7)
+        title_font.setLetterSpacing(QFont.AbsoluteSpacing, 8)
         self.app_title.setFont(title_font)
 
-        self.app_subtitle = QLabel("FILE INTEGRITY MONITOR")
+        self.app_subtitle = QLabel("FILE INTEGRITY MONITORING SYSTEM")
         self.app_subtitle.setObjectName("appSubtitle")
-        sub_font = QFont("Montserrat", 8)
+        sub_font = QFont("Montserrat", 11)
         sub_font.setStyleHint(QFont.SansSerif)
-        sub_font.setWeight(QFont.Weight.DemiBold)
-        sub_font.setLetterSpacing(QFont.AbsoluteSpacing, 3)
+        sub_font.setWeight(QFont.Weight.Bold)
+        sub_font.setLetterSpacing(QFont.AbsoluteSpacing, 2.5)
         self.app_subtitle.setFont(sub_font)
 
         brand_col.addWidget(self.app_title)
@@ -174,107 +178,143 @@ class ArgusMainWindow(QMainWindow):
     def _build_sidebar(self, baseline_path, key_path, log_path):
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(316)
+        sidebar.setFixedWidth(390)
 
-        layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(14)
+        outer = QVBoxLayout(sidebar)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setObjectName("sidebarScroll")
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        inner = QWidget()
+        inner.setObjectName("sidebarInner")
+        layout = QVBoxLayout(inner)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(22)
 
         layout.addWidget(self._build_info_card())
         layout.addWidget(self._build_config_card(baseline_path, key_path, log_path))
         layout.addStretch()
+
+        scroll.setWidget(inner)
+        outer.addWidget(scroll)
         return sidebar
 
     def _build_info_card(self):
         card = QFrame()
         card.setObjectName("card")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(18)
 
-        header = QLabel("BASELINE SUMMARY")
-        header.setObjectName("sectionHeader")
-        layout.addWidget(header)
+        layout.addLayout(self._section_header("BASELINE SUMMARY"))
 
-        entries_lbl = QLabel("Tracked Entries")
-        entries_lbl.setObjectName("fieldLabel")
         self.info_entries = QLabel("—")
         self.info_entries.setObjectName("kpiValue")
-        layout.addWidget(entries_lbl)
-        layout.addWidget(self.info_entries)
+        layout.addLayout(self._summary_group("Tracked Entries", self.info_entries))
 
-        root_lbl = QLabel("Monitored Root")
-        root_lbl.setObjectName("fieldLabel")
         self.info_root = QLabel("—")
         self.info_root.setObjectName("monoValue")
         self.info_root.setWordWrap(True)
-        layout.addWidget(root_lbl)
-        layout.addWidget(self.info_root)
+        layout.addLayout(self._summary_group("Monitored Root", self.info_root))
 
-        excl_lbl = QLabel("Active Exclusions")
-        excl_lbl.setObjectName("fieldLabel")
         self.info_exclusions = QLabel("—")
         self.info_exclusions.setObjectName("monoValue")
         self.info_exclusions.setWordWrap(True)
-        layout.addWidget(excl_lbl)
-        layout.addWidget(self.info_exclusions)
+        self.exclusions_toggle_btn = QPushButton()
+        self.exclusions_toggle_btn.setObjectName("linkButton")
+        self.exclusions_toggle_btn.setFlat(True)
+        self.exclusions_toggle_btn.setCursor(Qt.PointingHandCursor)
+        self.exclusions_toggle_btn.setVisible(False)
+        self.exclusions_toggle_btn.clicked.connect(self._toggle_exclusions)
+        excl_group = self._summary_group("Active Exclusions", self.info_exclusions)
+        excl_group.addWidget(self.exclusions_toggle_btn, 0, Qt.AlignLeft)
+        layout.addLayout(excl_group)
 
-        key_lbl = QLabel("Key Security")
-        key_lbl.setObjectName("fieldLabel")
         self.info_key_warning = QLabel("No key file yet")
         self.info_key_warning.setWordWrap(True)
-        layout.addWidget(key_lbl)
-        layout.addWidget(self.info_key_warning)
+        layout.addLayout(self._summary_group("Key Security", self.info_key_warning))
         return card
+
+    @staticmethod
+    def _section_header(title):
+        box = QVBoxLayout()
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        header = QLabel(title)
+        header.setObjectName("sectionHeader")
+        header.setWordWrap(False)
+        header.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        divider = QFrame()
+        divider.setObjectName("sectionDivider")
+        divider.setFixedHeight(1)
+        box.addWidget(header)
+        box.addWidget(divider)
+        return box
+
+    @staticmethod
+    def _summary_group(title, value_widget):
+        group = QVBoxLayout()
+        group.setContentsMargins(0, 0, 0, 0)
+        group.setSpacing(5)
+        lbl = QLabel(title)
+        lbl.setObjectName("fieldLabel")
+        lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        group.addWidget(lbl)
+        group.addWidget(value_widget)
+        return group
 
     def _build_config_card(self, baseline_path, key_path, log_path):
         card = QFrame()
         card.setObjectName("card")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(8)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(16)
 
-        header = QLabel("WORKSPACE FILES")
-        header.setObjectName("sectionHeader")
-        layout.addWidget(header)
+        layout.addLayout(self._section_header("WORKSPACE FILES"))
 
         self.baseline_edit = QLineEdit(baseline_path)
         self.baseline_edit.editingFinished.connect(self.inspect_baseline)
-        base_btn = QPushButton("...")
-        base_btn.setObjectName("iconButton")
-        base_btn.setCursor(Qt.PointingHandCursor)
-        base_btn.setToolTip("Browse baseline file")
-        base_btn.clicked.connect(self._browse_baseline)
-        layout.addLayout(self._labeled_path("Baseline", self.baseline_edit, base_btn))
+        self.base_browse_btn = self._make_browse_button("Browse baseline file", self._browse_baseline)
+        layout.addLayout(self._labeled_path("Baseline", self.baseline_edit, self.base_browse_btn))
 
         self.key_edit = QLineEdit(key_path)
         self.key_edit.editingFinished.connect(self.inspect_baseline)
-        key_btn = QPushButton("...")
-        key_btn.setObjectName("iconButton")
-        key_btn.setCursor(Qt.PointingHandCursor)
-        key_btn.setToolTip("Browse HMAC key file")
-        key_btn.clicked.connect(self._browse_key)
-        layout.addLayout(self._labeled_path("HMAC Key", self.key_edit, key_btn))
+        self.key_browse_btn = self._make_browse_button("Browse HMAC key file", self._browse_key)
+        layout.addLayout(self._labeled_path("HMAC Key", self.key_edit, self.key_browse_btn))
 
         self.log_edit = QLineEdit(log_path)
         self.log_edit.editingFinished.connect(lambda: self.log_view.set_log_path(self.log_path))
-        log_btn = QPushButton("...")
-        log_btn.setObjectName("iconButton")
-        log_btn.setCursor(Qt.PointingHandCursor)
-        log_btn.setToolTip("Browse audit log file")
-        log_btn.clicked.connect(self._browse_log)
-        layout.addLayout(self._labeled_path("Audit Log", self.log_edit, log_btn))
+        self.log_browse_btn = self._make_browse_button("Browse audit log file", self._browse_log)
+        layout.addLayout(self._labeled_path("Audit Log", self.log_edit, self.log_browse_btn))
         return card
+
+    @staticmethod
+    def _make_browse_button(tooltip, handler):
+        btn = QPushButton()
+        btn.setObjectName("browseButton")
+        btn.setFixedSize(36, 36)
+        btn.setIconSize(QSize(18, 18))
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setToolTip(tooltip)
+        btn.setAccessibleName(tooltip)
+        btn.clicked.connect(handler)
+        return btn
 
     @staticmethod
     def _labeled_path(title, edit, button):
         col = QVBoxLayout()
-        col.setSpacing(4)
+        col.setSpacing(6)
         lbl = QLabel(title)
         lbl.setObjectName("fieldLabel")
+        lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         col.addWidget(lbl)
         row = QHBoxLayout()
-        row.setSpacing(6)
+        row.setSpacing(8)
         row.addWidget(edit, 1)
         row.addWidget(button)
         col.addLayout(row)
@@ -319,6 +359,9 @@ class ArgusMainWindow(QMainWindow):
         self.init_btn.setIcon(create_plus_icon("#ffffff"))
         self.update_btn.setIcon(create_update_icon("#0f172a"))
         self.check_btn.setIcon(create_check_icon("#ffffff"))
+        folder_icon = create_folder_icon(theme["text_primary"])
+        for btn in (self.base_browse_btn, self.key_browse_btn, self.log_browse_btn):
+            btn.setIcon(folder_icon)
         self.changes_view.set_theme(theme_name)
         self.log_view.set_theme(theme_name)
         self._refresh_key_warning()
@@ -350,13 +393,13 @@ class ArgusMainWindow(QMainWindow):
         warning = key_permission_warning(self.key_path) if self.key_path else None
         if warning:
             self.info_key_warning.setText(f"WARNING: {warning}")
-            self.info_key_warning.setStyleSheet(f"color: {theme['key_warning']}; font-size: 12px; font-weight: 600;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_warning']}; font-size: 13px; font-weight: 600;")
         elif os.path.exists(self.key_path):
             self.info_key_warning.setText("Protected (0600)")
-            self.info_key_warning.setStyleSheet(f"color: {theme['key_ok']}; font-size: 12px; font-weight: 600;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_ok']}; font-size: 13px; font-weight: 600;")
         else:
             self.info_key_warning.setText("No key file yet")
-            self.info_key_warning.setStyleSheet(f"color: {theme['key_missing']}; font-size: 12px;")
+            self.info_key_warning.setStyleSheet(f"color: {theme['key_missing']}; font-size: 13px;")
         return warning
 
     def inspect_baseline(self):
@@ -393,20 +436,49 @@ class ArgusMainWindow(QMainWindow):
     def _clear_info(self):
         self.info_root.setText("—")
         self.info_entries.setText("—")
+        self._active_excludes = []
+        self._exclusions_expanded = False
         self.info_exclusions.setText("—")
+        self.info_exclusions.setToolTip("")
+        self.exclusions_toggle_btn.setVisible(False)
+
+    def _toggle_exclusions(self):
+        self._exclusions_expanded = not self._exclusions_expanded
+        self._render_exclusions()
+
+    def _render_exclusions(self):
+        excludes = self._active_excludes
+        if not excludes:
+            self.info_exclusions.setText("None")
+            self.info_exclusions.setToolTip("")
+            self.exclusions_toggle_btn.setVisible(False)
+            return
+
+        if len(excludes) <= 5:
+            self.info_exclusions.setText(", ".join(safe(p) for p in excludes))
+            self.info_exclusions.setToolTip("")
+            self.exclusions_toggle_btn.setVisible(False)
+            return
+
+        all_text = ", ".join(safe(p) for p in excludes)
+        if self._exclusions_expanded:
+            self.info_exclusions.setText(all_text)
+            self.info_exclusions.setToolTip("")
+            self.exclusions_toggle_btn.setText("Show less")
+        else:
+            self.info_exclusions.setText(", ".join(safe(p) for p in excludes[:4]))
+            self.info_exclusions.setToolTip(all_text)
+            self.exclusions_toggle_btn.setText(f"+{len(excludes) - 4} more")
+        self.exclusions_toggle_btn.setVisible(True)
 
     def _show_payload_info(self, payload):
         self.info_root.setText(safe(payload["root"]))
         self.info_entries.setText(str(len(payload["files"])))
-        excludes = payload["exclude"]
-        if not excludes:
-            self.info_exclusions.setText("None")
-        elif len(excludes) <= 5:
-            self.info_exclusions.setText(", ".join(safe(p) for p in excludes))
-        else:
-            shown = ", ".join(safe(p) for p in excludes[:4])
-            self.info_exclusions.setText(f"{shown} (+{len(excludes) - 4} more)")
-            self.info_exclusions.setToolTip(", ".join(safe(p) for p in excludes))
+        new_excludes = list(payload["exclude"])
+        if new_excludes != self._active_excludes:
+            self._exclusions_expanded = False
+        self._active_excludes = new_excludes
+        self._render_exclusions()
 
     def _set_busy(self, busy):
         for btn in (self.init_btn, self.check_btn, self.update_btn):
