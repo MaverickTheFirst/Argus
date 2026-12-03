@@ -18,7 +18,6 @@ THEME_DATA = {
         "bg_button_disabled": "#0f1626",
         "bg_icon_btn": "#131d33",
         "bg_chip": "#111a2e",
-        "bg_statusbar": "#080c14",
         "border_subtle": "#1e293b",
         "border_card": "#1e2b45",
         "border_input": "#23314d",
@@ -62,14 +61,6 @@ THEME_DATA = {
             "alert": ("#f87171", "#2c0f14", "#7f1d1d", "#ef4444"),
             "error": ("#fb923c", "#2d1609", "#7c2d12", "#f97316"),
         },
-        "status_pill_styles": {
-            "neutral": ("#94a3b8", "#162032", "#263449"),
-            "busy": ("#60a5fa", "#102342", "#2563eb"),
-            "clean": ("#4ade80", "#0c281b", "#166534"),
-            "warning": ("#facc15", "#2d2208", "#854d0e"),
-            "alert": ("#fca5a5", "#381217", "#b91c1c"),
-            "error": ("#fdba74", "#36180a", "#c2410c"),
-        },
     },
     "light": {
         "bg_window": "#f1f5f9",
@@ -88,7 +79,6 @@ THEME_DATA = {
         "bg_button_disabled": "#f8fafc",
         "bg_icon_btn": "#f1f5f9",
         "bg_chip": "#f1f5f9",
-        "bg_statusbar": "#f8fafc",
         "border_subtle": "#e2e8f0",
         "border_card": "#cbd5e1",
         "border_input": "#cbd5e1",
@@ -131,14 +121,6 @@ THEME_DATA = {
             "warning": ("#a16207", "#fefce8", "#fde68a", "#eab308"),
             "alert": ("#b91c1c", "#fef2f2", "#fecaca", "#dc2626"),
             "error": ("#c2410c", "#fff7ed", "#fed7aa", "#ea580c"),
-        },
-        "status_pill_styles": {
-            "neutral": ("#475569", "#f1f5f9", "#cbd5e1"),
-            "busy": ("#1d4ed8", "#eff6ff", "#93c5fd"),
-            "clean": ("#15803d", "#f0fdf4", "#86efac"),
-            "warning": ("#a16207", "#fefce8", "#fde047"),
-            "alert": ("#b91c1c", "#fef2f2", "#fca5a5"),
-            "error": ("#c2410c", "#fff7ed", "#fdba74"),
         },
     },
 }
@@ -305,6 +287,7 @@ QPushButton#primaryButton {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2563eb, stop:1 #1d4ed8);
     border: 1px solid #3b82f6;
     color: #ffffff;
+    padding: 9px 18px;
 }}
 
 QPushButton#primaryButton:hover {{
@@ -318,15 +301,36 @@ QPushButton#primaryButton:disabled {{
     color: {t["text_disabled"]};
 }}
 
-QPushButton#updateButton {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0d9488, stop:1 #0f766e);
-    border: 1px solid #14b8a6;
+QPushButton#initButton {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #16a34a, stop:1 #15803d);
+    border: 1px solid #22c55e;
+    color: #ffffff;
+    padding: 9px 18px;
+}}
+
+QPushButton#initButton:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22c55e, stop:1 #16a34a);
+    border-color: #4ade80;
     color: #ffffff;
 }}
 
+QPushButton#initButton:disabled {{
+    background: {t["bg_button_disabled"]};
+    border-color: {t["border_btn_disabled"]};
+    color: {t["text_disabled"]};
+}}
+
+QPushButton#updateButton {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #eab308, stop:1 #ca8a04);
+    border: 1px solid #facc15;
+    color: #0f172a;
+    padding: 9px 18px;
+}}
+
 QPushButton#updateButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #14b8a6, stop:1 #0d9488);
-    border-color: #2dd4bf;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #facc15, stop:1 #eab308);
+    border-color: #fde047;
+    color: #0f172a;
 }}
 
 QPushButton#updateButton:disabled {{
@@ -460,17 +464,9 @@ QScrollBar::handle:horizontal {{
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
     width: 0px;
 }}
-
-QStatusBar {{
-    background-color: {t["bg_statusbar"]};
-    border-top: 1px solid {t["border_subtle"]};
-    color: {t["text_muted"]};
-    font-size: 12px;
-}}
 """
 
 
 CATEGORY_STYLES = THEME_DATA["dark"]["category_styles"]
 BANNER_STYLES = THEME_DATA["dark"]["banner_styles"]
-STATUS_PILL_STYLES = THEME_DATA["dark"]["status_pill_styles"]
 APP_STYLESHEET = build_stylesheet("dark")

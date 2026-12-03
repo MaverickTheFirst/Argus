@@ -27,7 +27,15 @@ from ..keys import key_permission_warning
 from ..operations import accept_changes, compare_to_baseline, create_baseline, open_baseline
 from ..reporting import log
 from .audit import audit_session, log_changes, log_outcome
-from .branding import create_argus_icon, create_argus_logo_widget, create_moon_icon, create_sun_icon
+from .branding import (
+    create_argus_icon,
+    create_argus_logo_widget,
+    create_check_icon,
+    create_moon_icon,
+    create_plus_icon,
+    create_sun_icon,
+    create_update_icon,
+)
 from .changes_view import ChangesWidget
 from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
@@ -48,7 +56,6 @@ class ArgusMainWindow(QMainWindow):
 
         self._worker = None
         self._theme_name = theme
-        self._last_pill = ("neutral", "READY")
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -88,7 +95,6 @@ class ArgusMainWindow(QMainWindow):
         shell_layout.addWidget(workspace, 1)
 
         self.set_theme(self._theme_name)
-        self.statusBar().showMessage("Ready")
         self.inspect_baseline()
 
     def _build_top_bar(self):
@@ -125,10 +131,6 @@ class ArgusMainWindow(QMainWindow):
         brand_col.addWidget(self.app_subtitle)
         layout.addLayout(brand_col)
 
-        self.status_pill = QLabel("READY")
-        self.status_pill.setObjectName("statusPill")
-        layout.addWidget(self.status_pill)
-
         layout.addStretch()
 
         self.theme_btn = QPushButton()
@@ -139,17 +141,21 @@ class ArgusMainWindow(QMainWindow):
         self.theme_btn.setToolTip("Switch between dark and light themes")
         self.theme_btn.clicked.connect(self.toggle_theme)
 
-        self.init_btn = QPushButton("+ New Baseline...")
+        self.init_btn = QPushButton("New Baseline")
+        self.init_btn.setObjectName("initButton")
+        self.init_btn.setIconSize(QSize(26, 17))
         self.init_btn.setCursor(Qt.PointingHandCursor)
         self.init_btn.clicked.connect(self.open_init_dialog)
 
         self.update_btn = QPushButton("Update Baseline")
         self.update_btn.setObjectName("updateButton")
+        self.update_btn.setIconSize(QSize(26, 17))
         self.update_btn.setCursor(Qt.PointingHandCursor)
         self.update_btn.clicked.connect(lambda: self.start_update(skip_confirm=False))
 
         self.check_btn = QPushButton("Check Integrity")
         self.check_btn.setObjectName("primaryButton")
+        self.check_btn.setIconSize(QSize(26, 17))
         self.check_btn.setCursor(Qt.PointingHandCursor)
         self.check_btn.clicked.connect(self.start_check)
 
@@ -304,24 +310,16 @@ class ArgusMainWindow(QMainWindow):
             self.theme_btn.setIcon(create_moon_icon(theme["text_primary"]))
             self.theme_btn.setToolTip("Switch to dark mode")
             self.theme_btn.setAccessibleName("Switch to dark mode")
+        self.init_btn.setIcon(create_plus_icon("#ffffff"))
+        self.update_btn.setIcon(create_update_icon("#0f172a"))
+        self.check_btn.setIcon(create_check_icon("#ffffff"))
         self.changes_view.set_theme(theme_name)
         self.log_view.set_theme(theme_name)
-        self._set_status_pill(*self._last_pill)
         self._refresh_key_warning()
 
     def toggle_theme(self):
         """Toggle between dark and light GUI themes."""
         self.set_theme("light" if self._theme_name == "dark" else "dark")
-
-    def _set_status_pill(self, kind, text):
-        self._last_pill = (kind, text)
-        fg, bg, border = get_theme(self._theme_name)["status_pill_styles"][kind]
-        self.status_pill.setText(text)
-        self.status_pill.setStyleSheet(
-            f"QLabel#statusPill {{ color: {fg}; background-color: {bg}; "
-            f"border: 1px solid {border}; border-radius: 11px; padding: 4px 12px; "
-            f"font-size: 11px; font-weight: 700; }}"
-        )
 
     def _browse_baseline(self):
         chosen, _ = QFileDialog.getOpenFileName(self, "Select Baseline File", self.baseline_path, "JSON (*.json);;All Files (*)")
@@ -369,7 +367,6 @@ class ArgusMainWindow(QMainWindow):
                 "No Baseline Loaded",
                 "Initialize a new baseline or select an existing baseline and key file.",
             )
-            self._set_status_pill("neutral", "READY")
             return
 
         try:
@@ -378,15 +375,11 @@ class ArgusMainWindow(QMainWindow):
             self._clear_info()
             self.changes_view.clear_results()
             self.changes_view.set_banner("alert", "ALERT: Baseline Tamper Detected", str(exc))
-            self._set_status_pill("alert", "TAMPER ALERT")
-            self.statusBar().showMessage("Tamper alert on baseline")
             return
         except ArgusError as exc:
             self._clear_info()
             self.changes_view.clear_results()
             self.changes_view.set_banner("error", "Baseline Error", str(exc))
-            self._set_status_pill("error", "ERROR")
-            self.statusBar().showMessage("Baseline error")
             return
 
         self._show_payload_info(payload)
@@ -409,18 +402,15 @@ class ArgusMainWindow(QMainWindow):
             self.info_exclusions.setText(f"{shown} (+{len(excludes) - 4} more)")
             self.info_exclusions.setToolTip(", ".join(safe(p) for p in excludes))
 
-    def _set_busy(self, busy, message="Ready"):
+    def _set_busy(self, busy):
         for btn in (self.init_btn, self.check_btn, self.update_btn):
             btn.setEnabled(not busy)
         self.progress.setVisible(busy)
-        if busy:
-            self._set_status_pill("busy", "WORKING")
-        self.statusBar().showMessage(message)
 
-    def _run_worker(self, fn, on_success, on_failure, status_message):
+    def _run_worker(self, fn, on_success, on_failure):
         if self._worker is not None and self._worker.isRunning():
             return
-        self._set_busy(True, status_message)
+        self._set_busy(True)
         worker = TaskWorker(fn, parent=self)
         self._worker = worker
         outcome = {}
@@ -432,7 +422,7 @@ class ArgusMainWindow(QMainWindow):
             outcome["error"] = exc
 
         def on_finished():
-            self._set_busy(False, self.statusBar().currentMessage())
+            self._set_busy(False)
             if self._worker is worker:
                 self._worker = None
             worker.deleteLater()
@@ -500,21 +490,17 @@ class ArgusMainWindow(QMainWindow):
                     "Baseline Created With Unreadable Paths",
                     f"{result.entries} entries saved. {key_note} {len(result.unreadable)} path(s) could not be read.",
                 )
-                self._set_status_pill("warning", "PARTIAL")
             else:
                 self.changes_view.set_banner(
                     "clean",
                     "Baseline Created",
                     f"{result.entries} entries signed and saved. {key_note}",
                 )
-                self._set_status_pill("clean", "PROTECTED")
-            self.statusBar().showMessage(f"Baseline created ({result.entries} entries)")
 
         self._run_worker(
             task,
             on_success,
             lambda exc: self._handle_operation_error("init", exc),
-            "Creating signed baseline...",
         )
 
     # ---------------------------------------------------------------- check
@@ -556,21 +542,11 @@ class ArgusMainWindow(QMainWindow):
             self._show_payload_info(payload)
             self.changes_view.set_changes(changes)
             self.log_view.set_log_path(log_path)
-            if changes.has_changes:
-                self._set_status_pill("alert", "CHANGES DETECTED")
-                self.statusBar().showMessage("Integrity check finished: changes detected")
-            elif changes.unreadable:
-                self._set_status_pill("warning", "UNREADABLE PATHS")
-                self.statusBar().showMessage("Integrity check finished: some paths unreadable")
-            else:
-                self._set_status_pill("clean", "CLEAN")
-                self.statusBar().showMessage("Integrity check finished: clean")
 
         self._run_worker(
             task,
             on_success,
             lambda exc: self._handle_operation_error("check", exc),
-            "Scanning monitored directory...",
         )
 
     # ---------------------------------------------------------------- update
@@ -612,8 +588,6 @@ class ArgusMainWindow(QMainWindow):
             self.log_view.set_log_path(log_path)
 
             if not changes.has_changes:
-                self._set_status_pill("warning" if changes.unreadable else "clean", "NO CHANGES")
-                self.statusBar().showMessage("No changes to accept")
                 return
 
             if not skip_confirm:
@@ -633,8 +607,6 @@ class ArgusMainWindow(QMainWindow):
                     with audit_session(log_path):
                         log_outcome("update", 1)
                     self.log_view.set_log_path(log_path)
-                    self._set_status_pill("alert", "CHANGES DETECTED")
-                    self.statusBar().showMessage("Baseline update aborted")
                     return
 
             self._commit_update(payload, new_scan, changes.unreadable, baseline_path, key, log_path)
@@ -643,7 +615,6 @@ class ArgusMainWindow(QMainWindow):
             scan_task,
             on_scan_done,
             lambda exc: self._handle_operation_error("update", exc),
-            "Checking for changes to update...",
         )
 
     def _commit_update(self, payload, new_scan, unreadable, baseline_path, key, log_path):
@@ -664,15 +635,12 @@ class ArgusMainWindow(QMainWindow):
                 "Baseline Updated",
                 f"Saved {entries} entries to {baseline_path}.",
             )
-            self._set_status_pill("warning" if unreadable else "clean", "UPDATED")
             self.log_view.set_log_path(log_path)
-            self.statusBar().showMessage(f"Baseline updated ({entries} entries)")
 
         self._run_worker(
             write_task,
             on_written,
             lambda exc: self._handle_operation_error("update", exc),
-            "Saving updated baseline...",
         )
 
     def _handle_operation_error(self, command, exc):
@@ -681,16 +649,10 @@ class ArgusMainWindow(QMainWindow):
         if isinstance(exc, (TamperError, RootMissingError)):
             self.changes_view.clear_results()
             self.changes_view.set_banner("alert", f"ALERT ({command})", str(exc))
-            self._set_status_pill("alert", "ALERT")
-            self.statusBar().showMessage(f"ALERT during {command}")
         elif isinstance(exc, ArgusError):
             self.changes_view.set_banner("error", f"Error ({command})", str(exc))
-            self._set_status_pill("error", "ERROR")
-            self.statusBar().showMessage(f"Error during {command}")
         else:
             self.changes_view.set_banner("error", f"Unexpected Error ({type(exc).__name__})", str(exc))
-            self._set_status_pill("error", "ERROR")
-            self.statusBar().showMessage(f"Unexpected error during {command}")
 
     def closeEvent(self, event):
         if self._worker is not None and self._worker.isRunning():

@@ -8,7 +8,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox, QStatusBar  # noqa: E402
 
 from argus.gui.changes_view import ChangesWidget  # noqa: E402
 from argus.gui.dialogs import InitBaselineDialog  # noqa: E402
@@ -198,6 +198,15 @@ class TestMainWindowWorkflow(ArgusCase):
     def test_initial_state_without_baseline(self):
         self.assertEqual(self.win.app_title.text(), "ARGUS")
         self.assertTrue(self.win.app_title.font().bold())
+        self.assertFalse(hasattr(self.win, "status_pill"))
+        self.assertIsNone(self.win.findChild(QStatusBar))
+        self.assertEqual(self.win.init_btn.text(), "New Baseline")
+        self.assertEqual(self.win.init_btn.objectName(), "initButton")
+        self.assertFalse(self.win.init_btn.icon().isNull())
+        self.assertEqual(self.win.update_btn.objectName(), "updateButton")
+        self.assertFalse(self.win.update_btn.icon().isNull())
+        self.assertEqual(self.win.check_btn.objectName(), "primaryButton")
+        self.assertFalse(self.win.check_btn.icon().isNull())
         self.assertIn("No Baseline Loaded", self.win.changes_view.banner_title.text())
         self.assertEqual(self.win.info_root.text(), "—")
 
@@ -223,10 +232,12 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertEqual(self.win.changes_view.table.rowCount(), 2)
 
         # declining confirmation keeps baseline unchanged
+        before_decline = self.baseline_bytes()
         with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No):
             self.win.start_update(skip_confirm=False)
             wait_for_window(self.win)
-        self.assertEqual(self.win.statusBar().currentMessage(), "Baseline update aborted")
+        self.assertEqual(self.baseline_bytes(), before_decline)
+        self.assertIn("update finished with exit code 1", Path(self.log_path).read_text(encoding="utf-8"))
 
         # accepting confirmation updates baseline and clears subsequent check
         with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
