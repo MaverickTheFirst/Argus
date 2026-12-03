@@ -8,6 +8,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox, QStatusBar  # noqa: E402
 
 from argus.gui.changes_view import ChangesWidget  # noqa: E402
@@ -182,17 +183,21 @@ class TestMainWindowWorkflow(ArgusCase):
         super().setUp()
         get_app()
         self.log_path = str(self.state / "argus.log")
+        self.settings_path = str(self.state / "gui.ini")
+        self.settings = QSettings(self.settings_path, QSettings.IniFormat)
         self.win = ArgusMainWindow(
             baseline_path=self.baseline,
             key_path=self.key,
             log_path=self.log_path,
+            settings=self.settings,
         )
         self.addCleanup(self._cleanup_win)
 
     def _cleanup_win(self):
-        self.win.close()
-        self.win.deleteLater()
-        self.win = None
+        if self.win is not None:
+            self.win.close()
+            self.win.deleteLater()
+            self.win = None
         get_app().processEvents()
 
     def test_initial_state_without_baseline(self):
@@ -319,3 +324,58 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertFalse(self.win.theme_btn.icon().isNull())
         self.assertEqual(self.win.theme_btn.toolTip(), "Switch to light mode")
         self.assertIn("#090d16", get_app().styleSheet())
+
+    def _reopen_window(self):
+        self.win.close()
+        self.win.deleteLater()
+        get_app().processEvents()
+        reloaded = QSettings(self.settings_path, QSettings.IniFormat)
+        self.win = ArgusMainWindow(
+            baseline_path=self.baseline,
+            key_path=self.key,
+            log_path=self.log_path,
+            settings=reloaded,
+        )
+        self.win.show()
+        get_app().processEvents()
+
+    def test_window_remembers_fullscreen_maximized_and_windowed_modes(self):
+        # Fresh launch starts in windowed mode
+        self.win.show()
+        get_app().processEvents()
+        self.assertFalse(self.win.isFullScreen())
+        self.assertFalse(self.win.isMaximized())
+
+        # Fullscreen persists across restarts
+        self.win.showFullScreen()
+        get_app().processEvents()
+        self._reopen_window()
+        self.assertTrue(self.win.isFullScreen())
+
+        # Maximized persists across restarts
+        self.win.showNormal()
+        self.win.showMaximized()
+        get_app().processEvents()
+        self._reopen_window()
+        self.assertTrue(self.win.isMaximized())
+        self.assertFalse(self.win.isFullScreen())
+
+        # Returning to windowed mode persists windowed state and size
+        self.win.showNormal()
+        self.win.resize(900, 640)
+        get_app().processEvents()
+        self._reopen_window()
+        self.assertFalse(self.win.isFullScreen())
+        self.assertFalse(self.win.isMaximized())
+        self.assertEqual((self.win.width(), self.win.height()), (900, 640))
+
+    def test_toggle_fullscreen_shortcut_helper(self):
+        self.win.show()
+        get_app().processEvents()
+        self.assertFalse(self.win.isFullScreen())
+        self.win.toggle_fullscreen()
+        get_app().processEvents()
+        self.assertTrue(self.win.isFullScreen())
+        self.win.toggle_fullscreen()
+        get_app().processEvents()
+        self.assertFalse(self.win.isFullScreen())

@@ -3,8 +3,8 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt
+from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -47,7 +47,7 @@ class ArgusMainWindow(QMainWindow):
     """Primary desktop window coordinating baseline setup, integrity checks, updates, and logs."""
 
     def __init__(self, baseline_path="baseline.json", key_path="argus.key", log_path="argus.log",
-                 theme="dark", parent=None):
+                 theme="dark", settings=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("ARGUS — File Integrity Checker")
         self.setWindowIcon(create_argus_icon())
@@ -56,6 +56,8 @@ class ArgusMainWindow(QMainWindow):
 
         self._worker = None
         self._theme_name = theme
+        self._settings = settings if settings is not None else QSettings("Argus", "Argus")
+        self._restoring_state = False
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -94,8 +96,12 @@ class ArgusMainWindow(QMainWindow):
         workspace_layout.addWidget(content, 1)
         shell_layout.addWidget(workspace, 1)
 
+        self._fullscreen_shortcut = QShortcut(QKeySequence(Qt.Key_F11), self)
+        self._fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
+
         self.set_theme(self._theme_name)
         self.inspect_baseline()
+        self._restore_window_state()
 
     def _build_top_bar(self):
         bar = QFrame()
@@ -654,7 +660,53 @@ class ArgusMainWindow(QMainWindow):
         else:
             self.changes_view.set_banner("error", f"Unexpected Error ({type(exc).__name__})", str(exc))
 
+    def toggle_fullscreen(self):
+        """Toggle between fullscreen and normal windowed mode (F11)."""
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
+        self._save_window_state()
+
+    def _current_window_mode(self):
+        if self.isFullScreen():
+            return "fullscreen"
+        if self.isMaximized():
+            return "maximized"
+        return "windowed"
+
+    def _save_window_state(self):
+        if self._restoring_state:
+            return
+        mode = self._current_window_mode()
+        self._settings.setValue("window/mode", mode)
+        if mode == "windowed":
+            self._settings.setValue("window/geometry", self.saveGeometry())
+        self._settings.sync()
+
+    def _restore_window_state(self):
+        self._restoring_state = True
+        try:
+            geometry = self._settings.value("window/geometry")
+            if geometry is not None:
+                self.restoreGeometry(geometry)
+            mode = self._settings.value("window/mode", "windowed")
+            if mode == "fullscreen":
+                self.setWindowState((self.windowState() & ~Qt.WindowMaximized) | Qt.WindowFullScreen)
+            elif mode == "maximized":
+                self.setWindowState((self.windowState() & ~Qt.WindowFullScreen) | Qt.WindowMaximized)
+            else:
+                self.setWindowState(self.windowState() & ~(Qt.WindowFullScreen | Qt.WindowMaximized))
+        finally:
+            self._restoring_state = False
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange:
+            self._save_window_state()
+
     def closeEvent(self, event):
+        self._save_window_state()
         if self._worker is not None and self._worker.isRunning():
             self._worker.wait()
         super().closeEvent(event)
