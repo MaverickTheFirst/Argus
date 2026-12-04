@@ -2,106 +2,116 @@
 
 THEME_DATA = {
     "dark": {
-        "bg_window": "#090d16",
-        "bg_topbar": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0b1120, stop:0.5 #101b33, stop:1 #0b1120)",
-        "bg_sidebar": "#0d1424",
-        "bg_card": "#111a2e",
-        "bg_pane": "#0e1628",
-        "bg_input": "#090e1a",
-        "bg_input_focus": "#0b1222",
-        "bg_table": "#090e1a",
-        "bg_table_alt": "#0d1424",
-        "bg_table_sel": "#172b4d",
-        "bg_button": "#172238",
-        "bg_button_hover": "#1f2e4a",
-        "bg_button_pressed": "#121b2d",
-        "bg_button_disabled": "#0f1626",
-        "bg_icon_btn": "#131d33",
-        "bg_chip": "#111a2e",
-        "border_subtle": "#1e293b",
-        "border_card": "#1e2b45",
-        "border_input": "#23314d",
-        "border_input_hover": "#33476e",
-        "border_btn": "#283854",
-        "border_btn_hover": "#3b4f75",
-        "border_btn_disabled": "#1a2438",
-        "border_row": "#131d33",
-        "text_primary": "#e2e8f0",
-        "text_bright": "#f8fafc",
-        "text_secondary": "#94a3b8",
-        "text_muted": "#64748b",
-        "text_disabled": "#475569",
+        "bg_window": "#121214",
+        "bg_topbar": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #161618, stop:0.5 #1d1d21, stop:1 #161618)",
+        "bg_sidebar": "#161619",
+        "bg_card": "#1e1e22",
+        "bg_pane": "#19191d",
+        "bg_input": "#121215",
+        "bg_input_focus": "#17171b",
+        "bg_table": "#121215",
+        "bg_table_alt": "#18181c",
+        "bg_table_sel": "#2c2c34",
+        "bg_button": "#26262b",
+        "bg_button_hover": "#323238",
+        "bg_button_pressed": "#1e1e22",
+        "bg_button_disabled": "#18181c",
+        "bg_icon_btn": "#242429",
+        "bg_chip": "#1e1e22",
+        "border_subtle": "#2a2a30",
+        "border_card": "#2f2f36",
+        "border_input": "#35353d",
+        "border_input_hover": "#4b4b56",
+        "border_btn": "#3a3a44",
+        "border_btn_hover": "#52525e",
+        "border_btn_disabled": "#242429",
+        "border_row": "#222227",
+        "text_primary": "#e4e4e7",
+        "text_bright": "#fafafa",
+        "text_secondary": "#a1a1aa",
+        "text_muted": "#71717a",
+        "text_disabled": "#52525b",
         "text_accent": "#38bdf8",
-        "text_detail": "#cbd5e1",
-        "scrollbar": "#23314d",
-        "scrollbar_hover": "#33476e",
-        "banner_detail": "#cbd5e1",
+        "text_detail": "#d4d4d8",
+        "scrollbar": "#34343c",
+        "scrollbar_hover": "#4e4e5a",
+        "banner_detail": "#d4d4d8",
         "key_warning": "#facc15",
         "key_ok": "#4ade80",
-        "key_missing": "#64748b",
+        "key_missing": "#71717a",
+        "header_buttons": {
+            "init": ("#132a1d", "#163524", "#183d29", "#1d4a32", "#22c55e", "#4ade80", "#dcfce7"),
+            "update": ("#2b240d", "#342b0f", "#3b3111", "#473b15", "#eab308", "#facc15", "#fef9c3"),
+            "check": ("#162542", "#1a2d52", "#1e3561", "#244075", "#3b82f6", "#60a5fa", "#dbeafe"),
+        },
         "log_colors": {
-            "timestamp": "#64748b",
+            "timestamp": "#71717a",
             "INFO": ("#60a5fa", False),
             "WARNING": ("#facc15", True),
             "ERROR": ("#fb923c", True),
             "CRITICAL": ("#f87171", True),
         },
         "category_styles": {
-            "Modified": ("#fca5a5", "#3f151d"),
-            "Added": ("#7dd3fc", "#0c2d42"),
-            "Deleted": ("#fdba74", "#40200b"),
-            "Renamed": ("#c4b5fd", "#291c4e"),
-            "Metadata": ("#fde047", "#382c09"),
-            "Unreadable": ("#cbd5e1", "#1e293b"),
+            "Modified": ("#fca5a5", "#3b171d"),
+            "Added": ("#7dd3fc", "#102c3d"),
+            "Deleted": ("#fdba74", "#3c1f0d"),
+            "Renamed": ("#c4b5fd", "#291e47"),
+            "Metadata": ("#fde047", "#362b0b"),
+            "Unreadable": ("#d4d4d8", "#27272a"),
         },
         "banner_styles": {
-            "neutral": ("#94a3b8", "#111827", "#1e293b", "#475569"),
-            "clean": ("#4ade80", "#0b2217", "#14532d", "#22c55e"),
-            "warning": ("#facc15", "#271e07", "#713f12", "#eab308"),
-            "alert": ("#f87171", "#2c0f14", "#7f1d1d", "#ef4444"),
-            "error": ("#fb923c", "#2d1609", "#7c2d12", "#f97316"),
+            "neutral": ("#a1a1aa", "#1b1b1f", "#2f2f36", "#71717a"),
+            "clean": ("#4ade80", "#112419", "#166534", "#22c55e"),
+            "warning": ("#facc15", "#27200c", "#854d0e", "#eab308"),
+            "alert": ("#f87171", "#2c1317", "#991b1b", "#ef4444"),
+            "error": ("#fb923c", "#2d190e", "#9a3412", "#f97316"),
         },
     },
     "light": {
-        "bg_window": "#f1f5f9",
-        "bg_topbar": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ffffff, stop:0.5 #f8fafc, stop:1 #ffffff)",
-        "bg_sidebar": "#f8fafc",
+        "bg_window": "#f4f4f5",
+        "bg_topbar": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ffffff, stop:0.5 #fafafa, stop:1 #ffffff)",
+        "bg_sidebar": "#fafafa",
         "bg_card": "#ffffff",
         "bg_pane": "#ffffff",
         "bg_input": "#ffffff",
         "bg_input_focus": "#ffffff",
         "bg_table": "#ffffff",
-        "bg_table_alt": "#f8fafc",
+        "bg_table_alt": "#fafafa",
         "bg_table_sel": "#dbeafe",
         "bg_button": "#ffffff",
-        "bg_button_hover": "#f1f5f9",
-        "bg_button_pressed": "#e2e8f0",
-        "bg_button_disabled": "#f8fafc",
-        "bg_icon_btn": "#f1f5f9",
-        "bg_chip": "#f1f5f9",
-        "border_subtle": "#e2e8f0",
-        "border_card": "#cbd5e1",
-        "border_input": "#cbd5e1",
-        "border_input_hover": "#94a3b8",
-        "border_btn": "#cbd5e1",
-        "border_btn_hover": "#94a3b8",
-        "border_btn_disabled": "#e2e8f0",
-        "border_row": "#f1f5f9",
-        "text_primary": "#0f172a",
-        "text_bright": "#020617",
-        "text_secondary": "#475569",
-        "text_muted": "#64748b",
-        "text_disabled": "#94a3b8",
+        "bg_button_hover": "#f4f4f5",
+        "bg_button_pressed": "#e4e4e7",
+        "bg_button_disabled": "#f4f4f5",
+        "bg_icon_btn": "#f4f4f5",
+        "bg_chip": "#f4f4f5",
+        "border_subtle": "#e4e4e7",
+        "border_card": "#d4d4d8",
+        "border_input": "#d4d4d8",
+        "border_input_hover": "#a1a1aa",
+        "border_btn": "#d4d4d8",
+        "border_btn_hover": "#a1a1aa",
+        "border_btn_disabled": "#e4e4e7",
+        "border_row": "#f4f4f5",
+        "text_primary": "#18181b",
+        "text_bright": "#09090b",
+        "text_secondary": "#52525b",
+        "text_muted": "#71717a",
+        "text_disabled": "#a1a1aa",
         "text_accent": "#0284c7",
-        "text_detail": "#334155",
-        "scrollbar": "#cbd5e1",
-        "scrollbar_hover": "#94a3b8",
-        "banner_detail": "#334155",
+        "text_detail": "#3f3f46",
+        "scrollbar": "#d4d4d8",
+        "scrollbar_hover": "#a1a1aa",
+        "banner_detail": "#3f3f46",
         "key_warning": "#b45309",
         "key_ok": "#15803d",
-        "key_missing": "#64748b",
+        "key_missing": "#71717a",
+        "header_buttons": {
+            "init": ("#dcfce7", "#bbf7d0", "#bbf7d0", "#86efac", "#4ade80", "#22c55e", "#166534"),
+            "update": ("#fef9c3", "#fef08a", "#fef08a", "#fde047", "#facc15", "#eab308", "#854d0e"),
+            "check": ("#dbeafe", "#bfdbfe", "#bfdbfe", "#93c5fd", "#60a5fa", "#3b82f6", "#1e40af"),
+        },
         "log_colors": {
-            "timestamp": "#64748b",
+            "timestamp": "#71717a",
             "INFO": ("#1d4ed8", False),
             "WARNING": ("#b45309", True),
             "ERROR": ("#c2410c", True),
@@ -113,10 +123,10 @@ THEME_DATA = {
             "Deleted": ("#c2410c", "#ffedd5"),
             "Renamed": ("#6d28d9", "#ede9fe"),
             "Metadata": ("#a16207", "#fef9c3"),
-            "Unreadable": ("#334155", "#e2e8f0"),
+            "Unreadable": ("#3f3f46", "#e4e4e7"),
         },
         "banner_styles": {
-            "neutral": ("#334155", "#f8fafc", "#cbd5e1", "#64748b"),
+            "neutral": ("#3f3f46", "#fafafa", "#d4d4d8", "#71717a"),
             "clean": ("#15803d", "#f0fdf4", "#bbf7d0", "#16a34a"),
             "warning": ("#a16207", "#fefce8", "#fde68a", "#eab308"),
             "alert": ("#b91c1c", "#fef2f2", "#fecaca", "#dc2626"),
@@ -136,6 +146,11 @@ def get_theme(theme_name="dark"):
 def build_stylesheet(theme_name="dark"):
     """Build the full Qt stylesheet for the requested theme ('dark' or 'light')."""
     t = get_theme(theme_name)
+    hb_init = t["header_buttons"]["init"]
+    hb_update = t["header_buttons"]["update"]
+    hb_check = t["header_buttons"]["check"]
+    menu_checked_bg = t["bg_button_hover"] if theme_name == "light" else t["bg_button"]
+    menu_selected_bg = t["bg_button_pressed"] if theme_name == "light" else t["bg_button_hover"]
     return f"""
 QMainWindow, QDialog {{
     background-color: {t["bg_window"]};
@@ -312,22 +327,117 @@ QPushButton#linkButton:hover {{
     text-decoration: underline;
 }}
 
-QPushButton#themeButton, QPushButton#browseButton {{
+QPushButton#themeButton {{
+    padding: 8px 25px 8px 12px;
+    background-color: {t["bg_icon_btn"]};
+    border: 1px solid {t["border_btn"]};
+    border-radius: 7px;
+    color: {t["text_primary"]};
+    font-size: 13px;
+    font-weight: 600;
+}}
+
+QPushButton#themeButton:hover, QPushButton#themeButton:open {{
+    background-color: {t["bg_button_hover"]};
+    border-color: {t["border_btn_hover"]};
+    color: {t["text_bright"]};
+}}
+
+QPushButton#themeButton::menu-indicator {{
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    right: 9px;
+    width: 10px;
+}}
+
+QFrame#headerDivider {{
+    background-color: {t["border_card"]};
+    border: none;
+    min-width: 1px;
+    max-width: 1px;
+}}
+
+QMenu {{
+    background-color: {t["bg_card"]};
+    border: 1px solid {t["border_btn"]};
+    border-radius: 10px;
+    padding: 6px;
+    color: {t["text_primary"]};
+}}
+
+QMenu::item {{
+    padding: 8px 16px;
+    margin: 2px 0px;
+    border-radius: 7px;
+    font-weight: 600;
+}}
+
+QMenu::item:selected {{
+    background-color: {menu_selected_bg};
+    color: {t["text_bright"]};
+}}
+
+QMenu#themeMenu {{
+    background-color: {t["bg_card"]};
+    border: 1px solid {t["border_btn"]};
+    border-radius: 10px;
+    padding: 6px;
+    color: {t["text_primary"]};
+}}
+
+QMenu#themeMenu::item {{
+    padding: 9px 12px 9px 22px;
+    margin: 2px 0px;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    background-color: transparent;
+}}
+
+QMenu#themeMenu::icon {{
+    position: absolute;
+    left: 14px;
+}}
+
+QMenu#themeMenu::indicator {{
+    width: 0px;
+    height: 0px;
+}}
+
+QMenu#themeMenu::item:checked {{
+    background-color: {menu_checked_bg};
+    color: {t["text_accent"]};
+}}
+
+QMenu#themeMenu::item:selected {{
+    background-color: {menu_selected_bg};
+    color: {t["text_bright"]};
+}}
+
+QMenu#themeMenu::item:checked:selected {{
+    background-color: {menu_selected_bg};
+    color: {t["text_accent"]};
+}}
+
+QPushButton#browseButton {{
     padding: 0px;
     background-color: {t["bg_icon_btn"]};
     border-radius: 8px;
 }}
 
 QPushButton#primaryButton {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2563eb, stop:1 #1d4ed8);
-    border: 1px solid #3b82f6;
-    color: #ffffff;
-    padding: 9px 18px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_check[0]}, stop:1 {hb_check[1]});
+    border: 1px solid {hb_check[4]};
+    border-radius: 7px;
+    color: {hb_check[6]};
+    font-size: 13px;
+    padding: 8px 14px;
 }}
 
 QPushButton#primaryButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3b82f6, stop:1 #2563eb);
-    border-color: #60a5fa;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_check[2]}, stop:1 {hb_check[3]});
+    border-color: {hb_check[5]};
+    color: {hb_check[6]};
 }}
 
 QPushButton#primaryButton:disabled {{
@@ -337,16 +447,18 @@ QPushButton#primaryButton:disabled {{
 }}
 
 QPushButton#initButton {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #16a34a, stop:1 #15803d);
-    border: 1px solid #22c55e;
-    color: #ffffff;
-    padding: 9px 18px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_init[0]}, stop:1 {hb_init[1]});
+    border: 1px solid {hb_init[4]};
+    border-radius: 7px;
+    color: {hb_init[6]};
+    font-size: 13px;
+    padding: 8px 14px;
 }}
 
 QPushButton#initButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22c55e, stop:1 #16a34a);
-    border-color: #4ade80;
-    color: #ffffff;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_init[2]}, stop:1 {hb_init[3]});
+    border-color: {hb_init[5]};
+    color: {hb_init[6]};
 }}
 
 QPushButton#initButton:disabled {{
@@ -356,16 +468,18 @@ QPushButton#initButton:disabled {{
 }}
 
 QPushButton#updateButton {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #eab308, stop:1 #ca8a04);
-    border: 1px solid #facc15;
-    color: #0f172a;
-    padding: 9px 18px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_update[0]}, stop:1 {hb_update[1]});
+    border: 1px solid {hb_update[4]};
+    border-radius: 7px;
+    color: {hb_update[6]};
+    font-size: 13px;
+    padding: 8px 14px;
 }}
 
 QPushButton#updateButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #facc15, stop:1 #eab308);
-    border-color: #fde047;
-    color: #0f172a;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hb_update[2]}, stop:1 {hb_update[3]});
+    border-color: {hb_update[5]};
+    color: {hb_update[6]};
 }}
 
 QPushButton#updateButton:disabled {{

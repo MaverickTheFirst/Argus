@@ -15,10 +15,10 @@ ARGUS_SHIELD_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36
   <path d="M18 2.2 L31.7 7.2 C31.7 20.2 25.9 28.8 18 33.8 C10.1 28.8 4.3 20.2 4.3 7.2 Z"
         fill="url(#shieldGrad)" stroke="#93c5fd" stroke-width="1.3" stroke-linejoin="round"/>
   <path d="M7.2 17 C12.2 8.2, 23.8 8.2, 28.8 17 C23.8 25.8, 12.2 25.8, 7.2 17 Z"
-        fill="#090d16" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
+        fill="#121214" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
   <circle cx="18" cy="17" r="4.8" fill="#38bdf8"/>
-  <circle cx="18" cy="17" r="2.2" fill="#090d16"/>
-  <circle cx="19.5" cy="15.5" r="1.1" fill="#f8fafc"/>
+  <circle cx="18" cy="17" r="2.2" fill="#121214"/>
+  <circle cx="19.5" cy="15.5" r="1.1" fill="#fafafa"/>
 </svg>"""
 
 SUN_SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -123,16 +123,16 @@ def create_argus_icon():
     return QIcon(SvgIconEngine(ARGUS_SHIELD_SVG))
 
 
-def create_sun_icon(color="#e2e8f0", size=20):
+def create_sun_icon(color="#e2e8f0", size=20, align_left=False):
     """Return a vector hollow sun outline QIcon for light mode."""
     del size  # SVG renders at any requested target size dynamically
-    return QIcon(SvgIconEngine(SUN_SVG_TEMPLATE.format(color=color)))
+    return QIcon(SvgIconEngine(SUN_SVG_TEMPLATE.format(color=color), align_left=align_left))
 
 
-def create_moon_icon(color="#0f172a", size=20):
+def create_moon_icon(color="#0f172a", size=20, align_left=False):
     """Return a vector hollow crescent moon outline QIcon for dark mode."""
     del size  # SVG renders at any requested target size dynamically
-    return QIcon(SvgIconEngine(MOON_SVG_TEMPLATE.format(color=color)))
+    return QIcon(SvgIconEngine(MOON_SVG_TEMPLATE.format(color=color), align_left=align_left))
 
 
 def create_plus_icon(color="#ffffff"):
