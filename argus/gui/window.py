@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSettings, QSize, Qt
-from PySide6.QtGui import QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -111,7 +112,7 @@ class ArgusMainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("topBar")
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setContentsMargins(24, 16, 24, 16)
         layout.setSpacing(16)
 
         logo_widget = create_argus_logo_widget(48, parent=bar)
@@ -143,36 +144,68 @@ class ArgusMainWindow(QMainWindow):
 
         layout.addStretch()
 
-        self.theme_btn = QPushButton()
-        self.theme_btn.setObjectName("themeButton")
-        self.theme_btn.setFixedSize(36, 36)
-        self.theme_btn.setIconSize(QSize(20, 20))
-        self.theme_btn.setCursor(Qt.PointingHandCursor)
-        self.theme_btn.setToolTip("Switch between dark and light themes")
-        self.theme_btn.clicked.connect(self.toggle_theme)
-
         self.init_btn = QPushButton("New Baseline")
         self.init_btn.setObjectName("initButton")
-        self.init_btn.setIconSize(QSize(26, 17))
+        self.init_btn.setIconSize(QSize(21, 15))
         self.init_btn.setCursor(Qt.PointingHandCursor)
         self.init_btn.clicked.connect(self.open_init_dialog)
 
         self.update_btn = QPushButton("Update Baseline")
         self.update_btn.setObjectName("updateButton")
-        self.update_btn.setIconSize(QSize(26, 17))
+        self.update_btn.setIconSize(QSize(21, 15))
         self.update_btn.setCursor(Qt.PointingHandCursor)
         self.update_btn.clicked.connect(lambda: self.start_update(skip_confirm=False))
 
         self.check_btn = QPushButton("Check Integrity")
         self.check_btn.setObjectName("primaryButton")
-        self.check_btn.setIconSize(QSize(26, 17))
+        self.check_btn.setIconSize(QSize(21, 15))
         self.check_btn.setCursor(Qt.PointingHandCursor)
         self.check_btn.clicked.connect(self.start_check)
 
-        layout.addWidget(self.theme_btn)
-        layout.addWidget(self.init_btn)
-        layout.addWidget(self.update_btn)
-        layout.addWidget(self.check_btn)
+        actions_layout = QHBoxLayout()
+        actions_layout.setContentsMargins(0, 0, 0, 0)
+        actions_layout.setSpacing(8)
+        actions_layout.addWidget(self.init_btn)
+        actions_layout.addWidget(self.update_btn)
+        actions_layout.addWidget(self.check_btn)
+
+        self.header_divider = QFrame()
+        self.header_divider.setObjectName("headerDivider")
+        self.header_divider.setFixedSize(1, 22)
+
+        self.theme_btn = QPushButton("Dark")
+        self.theme_btn.setObjectName("themeButton")
+        self.theme_btn.setIconSize(QSize(20, 15))
+        self.theme_btn.setCursor(Qt.PointingHandCursor)
+        self.theme_btn.setToolTip("Select color theme")
+
+        self.theme_menu = QMenu(self.theme_btn)
+        self.theme_menu.setObjectName("themeMenu")
+        theme_group = QActionGroup(self.theme_menu)
+        theme_group.setExclusive(True)
+
+        self.light_theme_action = QAction("Light", self.theme_menu)
+        self.light_theme_action.setCheckable(True)
+        self.light_theme_action.triggered.connect(lambda: self.set_theme("light"))
+
+        self.dark_theme_action = QAction("Dark", self.theme_menu)
+        self.dark_theme_action.setCheckable(True)
+        self.dark_theme_action.triggered.connect(lambda: self.set_theme("dark"))
+
+        theme_group.addAction(self.light_theme_action)
+        theme_group.addAction(self.dark_theme_action)
+        self.theme_menu.addAction(self.light_theme_action)
+        self.theme_menu.addAction(self.dark_theme_action)
+        self.theme_btn.setMenu(self.theme_menu)
+
+        right_controls = QHBoxLayout()
+        right_controls.setContentsMargins(0, 0, 0, 0)
+        right_controls.setSpacing(12)
+        right_controls.addLayout(actions_layout)
+        right_controls.addWidget(self.header_divider, 0, Qt.AlignVCenter)
+        right_controls.addWidget(self.theme_btn)
+
+        layout.addLayout(right_controls)
         return bar
 
     def _build_sidebar(self, baseline_path, key_path, log_path):
@@ -347,18 +380,27 @@ class ArgusMainWindow(QMainWindow):
             self.setStyleSheet(stylesheet)
 
         theme = get_theme(theme_name)
-        self.theme_btn.setText("")
+        self.light_theme_action.setIcon(
+            create_sun_icon(theme["text_accent"] if theme_name == "light" else theme["text_primary"])
+        )
+        self.dark_theme_action.setIcon(
+            create_moon_icon(theme["text_accent"] if theme_name == "dark" else theme["text_primary"])
+        )
+        self.light_theme_action.setChecked(theme_name == "light")
+        self.dark_theme_action.setChecked(theme_name == "dark")
+
         if theme_name == "dark":
-            self.theme_btn.setIcon(create_sun_icon(theme["text_primary"]))
-            self.theme_btn.setToolTip("Switch to light mode")
-            self.theme_btn.setAccessibleName("Switch to light mode")
+            self.theme_btn.setText("Dark")
+            self.theme_btn.setIcon(create_moon_icon(theme["text_primary"], align_left=True))
+            self.theme_btn.setAccessibleName("Theme: Dark")
         else:
-            self.theme_btn.setIcon(create_moon_icon(theme["text_primary"]))
-            self.theme_btn.setToolTip("Switch to dark mode")
-            self.theme_btn.setAccessibleName("Switch to dark mode")
-        self.init_btn.setIcon(create_plus_icon("#ffffff"))
-        self.update_btn.setIcon(create_update_icon("#0f172a"))
-        self.check_btn.setIcon(create_check_icon("#ffffff"))
+            self.theme_btn.setText("Light")
+            self.theme_btn.setIcon(create_sun_icon(theme["text_primary"], align_left=True))
+            self.theme_btn.setAccessibleName("Theme: Light")
+        hb = theme["header_buttons"]
+        self.init_btn.setIcon(create_plus_icon(hb["init"][6]))
+        self.update_btn.setIcon(create_update_icon(hb["update"][6]))
+        self.check_btn.setIcon(create_check_icon(hb["check"][6]))
         folder_icon = create_folder_icon(theme["text_primary"])
         for btn in (self.base_browse_btn, self.key_browse_btn, self.log_browse_btn):
             btn.setIcon(folder_icon)
