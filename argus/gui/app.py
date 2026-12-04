@@ -5,7 +5,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from .theme import build_stylesheet
+from .theme import build_stylesheet, resolve_theme_name
 from .window import ArgusMainWindow
 
 
@@ -16,7 +16,7 @@ def launch_gui(baseline="baseline.json", key="argus.key", log="argus.log", theme
     if owns_app:
         app = QApplication(sys.argv)
     app.setApplicationName("Argus")
-    app.setStyleSheet(build_stylesheet(theme))
+    app.setStyleSheet(build_stylesheet(resolve_theme_name(theme)))
 
     window = ArgusMainWindow(baseline_path=baseline, key_path=key, log_path=log, theme=theme)
     window.show()
@@ -29,6 +29,6 @@ def main(argv=None):
     parser.add_argument("--baseline", default="baseline.json", help="baseline file path")
     parser.add_argument("--key", default="argus.key", help="HMAC key file path")
     parser.add_argument("--log", default="argus.log", help="log file path")
-    parser.add_argument("--theme", choices=("dark", "light"), default="dark", help="color theme")
+    parser.add_argument("--theme", choices=("dark", "light", "system"), default="dark", help="color theme")
     args = parser.parse_args(argv)
     return launch_gui(baseline=args.baseline, key=args.key, log=args.log, theme=args.theme)

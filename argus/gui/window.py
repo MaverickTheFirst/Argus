@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSettings, QSize, Qt
-from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QFont, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -37,12 +37,13 @@ from .branding import (
     create_moon_icon,
     create_plus_icon,
     create_sun_icon,
+    create_system_icon,
     create_update_icon,
 )
 from .changes_view import ChangesWidget
 from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
-from .theme import build_stylesheet, get_theme
+from .theme import build_stylesheet, get_theme, resolve_theme_name
 from .workers import TaskWorker
 
 
@@ -58,7 +59,8 @@ class ArgusMainWindow(QMainWindow):
         self.setMinimumSize(900, 580)
 
         self._worker = None
-        self._theme_name = theme
+        self._theme_mode = theme
+        self._theme_name = resolve_theme_name(theme)
         self._active_excludes = []
         self._exclusions_expanded = False
         self._settings = settings if settings is not None else QSettings("Argus", "Argus")
@@ -104,7 +106,10 @@ class ArgusMainWindow(QMainWindow):
         self._fullscreen_shortcut = QShortcut(QKeySequence(Qt.Key_F11), self)
         self._fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
 
-        self.set_theme(self._theme_name)
+        self.set_theme(self._theme_mode)
+        self._system_hints = QGuiApplication.styleHints() if QGuiApplication.instance() is not None else None
+        if self._system_hints is not None:
+            self._system_hints.colorSchemeChanged.connect(self._on_system_color_scheme_changed)
         self.inspect_baseline()
         self._restore_window_state()
 
@@ -192,10 +197,16 @@ class ArgusMainWindow(QMainWindow):
         self.dark_theme_action.setCheckable(True)
         self.dark_theme_action.triggered.connect(lambda: self.set_theme("dark"))
 
+        self.system_theme_action = QAction("System Default", self.theme_menu)
+        self.system_theme_action.setCheckable(True)
+        self.system_theme_action.triggered.connect(lambda: self.set_theme("system"))
+
         theme_group.addAction(self.light_theme_action)
         theme_group.addAction(self.dark_theme_action)
+        theme_group.addAction(self.system_theme_action)
         self.theme_menu.addAction(self.light_theme_action)
         self.theme_menu.addAction(self.dark_theme_action)
+        self.theme_menu.addAction(self.system_theme_action)
         self.theme_btn.setMenu(self.theme_menu)
 
         right_controls = QHBoxLayout()
@@ -369,33 +380,54 @@ class ArgusMainWindow(QMainWindow):
     def theme_name(self):
         return self._theme_name
 
+    @property
+    def theme_mode(self):
+        return self._theme_mode
+
+    def _on_system_color_scheme_changed(self, _scheme=None):
+        if self._theme_mode == "system":
+            self.set_theme("system")
+
     def set_theme(self, theme_name):
-        """Apply 'dark' or 'light' mode across the application and all child views."""
-        stylesheet = build_stylesheet(theme_name)
-        self._theme_name = theme_name
+        """Apply 'dark', 'light', or 'system' mode across the application and all child views."""
+        resolved = resolve_theme_name(theme_name)
+        stylesheet = build_stylesheet(resolved)
+        self._theme_mode = theme_name
+        self._theme_name = resolved
         app = QApplication.instance()
         if app is not None:
             app.setStyleSheet(stylesheet)
         else:
             self.setStyleSheet(stylesheet)
 
-        theme = get_theme(theme_name)
+        theme = get_theme(resolved)
         self.light_theme_action.setIcon(
-            create_sun_icon(theme["text_accent"] if theme_name == "light" else theme["text_primary"])
+            create_sun_icon(theme["text_accent"] if self._theme_mode == "light" else theme["text_primary"])
         )
         self.dark_theme_action.setIcon(
-            create_moon_icon(theme["text_accent"] if theme_name == "dark" else theme["text_primary"])
+            create_moon_icon(theme["text_accent"] if self._theme_mode == "dark" else theme["text_primary"])
         )
-        self.light_theme_action.setChecked(theme_name == "light")
-        self.dark_theme_action.setChecked(theme_name == "dark")
+        self.system_theme_action.setIcon(
+            create_system_icon(theme["text_accent"] if self._theme_mode == "system" else theme["text_primary"])
+        )
+        self.light_theme_action.setChecked(self._theme_mode == "light")
+        self.dark_theme_action.setChecked(self._theme_mode == "dark")
+        self.system_theme_action.setChecked(self._theme_mode == "system")
 
-        if theme_name == "dark":
+        if self._theme_mode == "system":
+            self.theme_btn.setText("System")
+            self.theme_btn.setIcon(create_system_icon(theme["text_primary"], align_left=True))
+            self.theme_btn.setToolTip(f"Select color theme (System Default: {resolved.title()})")
+            self.theme_btn.setAccessibleName(f"Theme: System Default ({resolved.title()})")
+        elif resolved == "dark":
             self.theme_btn.setText("Dark")
             self.theme_btn.setIcon(create_moon_icon(theme["text_primary"], align_left=True))
+            self.theme_btn.setToolTip("Select color theme")
             self.theme_btn.setAccessibleName("Theme: Dark")
         else:
             self.theme_btn.setText("Light")
             self.theme_btn.setIcon(create_sun_icon(theme["text_primary"], align_left=True))
+            self.theme_btn.setToolTip("Select color theme")
             self.theme_btn.setAccessibleName("Theme: Light")
         hb = theme["header_buttons"]
         self.init_btn.setIcon(create_plus_icon(hb["init"][6]))
@@ -404,8 +436,8 @@ class ArgusMainWindow(QMainWindow):
         folder_icon = create_folder_icon(theme["text_primary"])
         for btn in (self.base_browse_btn, self.key_browse_btn, self.log_browse_btn):
             btn.setIcon(folder_icon)
-        self.changes_view.set_theme(theme_name)
-        self.log_view.set_theme(theme_name)
+        self.changes_view.set_theme(resolved)
+        self.log_view.set_theme(resolved)
         self._refresh_key_warning()
 
     def toggle_theme(self):
@@ -820,6 +852,12 @@ class ArgusMainWindow(QMainWindow):
             self._save_window_state()
 
     def closeEvent(self, event):
+        if self._system_hints is not None:
+            try:
+                self._system_hints.colorSchemeChanged.disconnect(self._on_system_color_scheme_changed)
+            except (RuntimeError, TypeError):
+                pass
+            self._system_hints = None
         self._save_window_state()
         if self._worker is not None and self._worker.isRunning():
             self._worker.wait()
