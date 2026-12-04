@@ -1,5 +1,9 @@
 """Dark and light visual themes, QSS stylesheet builder, and semantic status colors."""
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication, QPalette
+from PySide6.QtWidgets import QApplication
+
 THEME_DATA = {
     "dark": {
         "bg_window": "#121214",
@@ -136,21 +140,45 @@ THEME_DATA = {
 }
 
 
-def get_theme(theme_name="dark"):
-    """Return the palette dictionary for 'dark' or 'light'."""
+def detect_system_theme():
+    """Detect whether the host desktop environment prefers 'dark' or 'light' mode."""
+    app = QApplication.instance()
+    gui_app = QGuiApplication.instance()
+    if gui_app is not None:
+        scheme = gui_app.styleHints().colorScheme()
+        if scheme == Qt.ColorScheme.Dark:
+            return "dark"
+        if scheme == Qt.ColorScheme.Light:
+            return "light"
+    if app is not None:
+        window_color = app.style().standardPalette().color(QPalette.Window)
+        return "dark" if window_color.lightness() < 128 else "light"
+    return "dark"
+
+
+def resolve_theme_name(theme_name="dark"):
+    """Resolve 'dark', 'light', or 'system' to a concrete THEME_DATA key."""
+    if theme_name == "system":
+        return detect_system_theme()
     if theme_name not in THEME_DATA:
         raise ValueError(f"Unknown theme: {theme_name!r}")
-    return THEME_DATA[theme_name]
+    return theme_name
+
+
+def get_theme(theme_name="dark"):
+    """Return the palette dictionary for 'dark', 'light', or 'system'."""
+    return THEME_DATA[resolve_theme_name(theme_name)]
 
 
 def build_stylesheet(theme_name="dark"):
-    """Build the full Qt stylesheet for the requested theme ('dark' or 'light')."""
-    t = get_theme(theme_name)
+    """Build the full Qt stylesheet for 'dark', 'light', or 'system'."""
+    resolved = resolve_theme_name(theme_name)
+    t = THEME_DATA[resolved]
     hb_init = t["header_buttons"]["init"]
     hb_update = t["header_buttons"]["update"]
     hb_check = t["header_buttons"]["check"]
-    menu_checked_bg = t["bg_button_hover"] if theme_name == "light" else t["bg_button"]
-    menu_selected_bg = t["bg_button_pressed"] if theme_name == "light" else t["bg_button_hover"]
+    menu_checked_bg = t["bg_button_hover"] if resolved == "light" else t["bg_button"]
+    menu_selected_bg = t["bg_button_pressed"] if resolved == "light" else t["bg_button_hover"]
     return f"""
 QMainWindow, QDialog {{
     background-color: {t["bg_window"]};

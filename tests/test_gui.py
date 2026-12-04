@@ -320,9 +320,13 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertFalse(self.win.theme_btn.icon().isNull())
         self.assertIsNotNone(self.win.theme_btn.menu())
         self.assertEqual(self.win.theme_menu.objectName(), "themeMenu")
-        self.assertEqual([a.text() for a in self.win.theme_btn.menu().actions()], ["Light", "Dark"])
+        self.assertEqual(
+            [a.text() for a in self.win.theme_btn.menu().actions()],
+            ["Light", "Dark", "System Default"],
+        )
         self.assertFalse(self.win.light_theme_action.icon().isNull())
         self.assertFalse(self.win.dark_theme_action.icon().isNull())
+        self.assertFalse(self.win.system_theme_action.icon().isNull())
         self.assertEqual(self.win.header_divider.objectName(), "headerDivider")
         self.assertEqual(self.win.header_divider.width(), 1)
         self.assertIn("QMenu#themeMenu::icon", get_app().styleSheet())
@@ -351,11 +355,28 @@ class TestMainWindowWorkflow(ArgusCase):
 
         self.win.dark_theme_action.trigger()
         self.assertEqual(self.win.theme_name, "dark")
+        self.assertEqual(self.win.theme_mode, "dark")
         self.assertEqual(self.win.theme_btn.text(), "Dark")
         self.assertFalse(self.win.theme_btn.icon().isNull())
         self.assertTrue(self.win.dark_theme_action.isChecked())
         self.assertIn("#121214", get_app().styleSheet())
         self.assertIn("#132a1d", get_app().styleSheet())
+
+        with mock.patch("argus.gui.theme.detect_system_theme", return_value="light"):
+            self.win.system_theme_action.trigger()
+            self.assertEqual(self.win.theme_mode, "system")
+            self.assertEqual(self.win.theme_name, "light")
+            self.assertEqual(self.win.theme_btn.text(), "System")
+            self.assertFalse(self.win.theme_btn.icon().isNull())
+            self.assertTrue(self.win.system_theme_action.isChecked())
+            self.assertIn("#f4f4f5", get_app().styleSheet())
+
+        with mock.patch("argus.gui.theme.detect_system_theme", return_value="dark"):
+            self.win._on_system_color_scheme_changed()
+            self.assertEqual(self.win.theme_mode, "system")
+            self.assertEqual(self.win.theme_name, "dark")
+            self.assertEqual(self.win.theme_btn.text(), "System")
+            self.assertIn("#121214", get_app().styleSheet())
 
     def _reopen_window(self):
         self.win.close()
