@@ -8,7 +8,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox, QStatusBar  # noqa: E402
 
 from argus.gui.changes_view import ChangesWidget  # noqa: E402
@@ -217,6 +217,9 @@ class TestMainWindowWorkflow(ArgusCase):
             self.assertFalse(btn.icon().isNull())
         self.assertIn("No Baseline Loaded", self.win.changes_view.banner_title.text())
         self.assertEqual(self.win.info_root.text(), "—")
+        self.assertEqual(self.win.changes_view.search_edit.placeholderText(), "Search path or detail")
+        self.assertEqual(self.win.log_view.search_edit.placeholderText(), "Search audit log entries")
+        self.assertEqual(self.win.info_entries.font().weight(), self.win.info_root.font().weight())
 
     def test_sidebar_headers_are_single_line_and_left_aligned(self):
         from PySide6.QtWidgets import QLabel
@@ -320,6 +323,9 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertFalse(self.win.theme_btn.icon().isNull())
         self.assertIsNotNone(self.win.theme_btn.menu())
         self.assertEqual(self.win.theme_menu.objectName(), "themeMenu")
+        self.assertFalse(QApplication.isEffectEnabled(Qt.UI_FadeMenu))
+        self.assertFalse(QApplication.isEffectEnabled(Qt.UI_AnimateMenu))
+        self.assertTrue(self.win.theme_menu.testAttribute(Qt.WA_TranslucentBackground))
         self.assertEqual(
             [a.text() for a in self.win.theme_btn.menu().actions()],
             ["Light", "Dark", "System Default"],
@@ -352,6 +358,14 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertIn("#f4f4f5", get_app().styleSheet())
         self.assertIn("#dcfce7", get_app().styleSheet())
         self.assertIn("#b91c1c", self.win.changes_view.banner_title.styleSheet())
+        self.assertEqual(
+            self.win.theme_menu.palette().color(self.win.theme_menu.backgroundRole()).name(),
+            "#ffffff",
+        )
+        self.win.theme_menu.show()
+        get_app().processEvents()
+        self.assertEqual(self.win.theme_menu.grab().toImage().pixelColor(0, 0).alpha(), 0)
+        self.win.theme_menu.hide()
 
         self.win.dark_theme_action.trigger()
         self.assertEqual(self.win.theme_name, "dark")
@@ -361,6 +375,10 @@ class TestMainWindowWorkflow(ArgusCase):
         self.assertTrue(self.win.dark_theme_action.isChecked())
         self.assertIn("#121214", get_app().styleSheet())
         self.assertIn("#132a1d", get_app().styleSheet())
+        self.assertEqual(
+            self.win.theme_menu.palette().color(self.win.theme_menu.backgroundRole()).name(),
+            "#1e1e22",
+        )
 
         with mock.patch("argus.gui.theme.detect_system_theme", return_value="light"):
             self.win.system_theme_action.trigger()

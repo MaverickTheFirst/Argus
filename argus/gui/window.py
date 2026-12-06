@@ -200,6 +200,10 @@ class ArgusMainWindow(QMainWindow):
         self._fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
 
         self.set_theme(self._theme_mode)
+        app = QApplication.instance()
+        if app is not None:
+            app.setEffectEnabled(Qt.UI_FadeMenu, False)
+            app.setEffectEnabled(Qt.UI_AnimateMenu, False)
         self._system_hints = QGuiApplication.styleHints() if QGuiApplication.instance() is not None else None
         if self._system_hints is not None:
             self._system_hints.colorSchemeChanged.connect(self._on_system_color_scheme_changed)
@@ -213,7 +217,7 @@ class ArgusMainWindow(QMainWindow):
         layout.setContentsMargins(24, 16, 24, 16)
 
         brand_widget = QWidget(bar)
-        brand_widget.setStyleSheet("background: transparent;")
+        brand_widget.setObjectName("headerGroup")
         brand_row = QHBoxLayout(brand_widget)
         brand_row.setContentsMargins(0, 0, 0, 0)
         brand_row.setSpacing(16)
@@ -248,7 +252,7 @@ class ArgusMainWindow(QMainWindow):
         layout.addWidget(brand_widget)
 
         controls_widget = QWidget(bar)
-        controls_widget.setStyleSheet("background: transparent;")
+        controls_widget.setObjectName("headerGroup")
         right_controls = QHBoxLayout(controls_widget)
         right_controls.setContentsMargins(0, 0, 0, 0)
         right_controls.setSpacing(10)
@@ -294,6 +298,9 @@ class ArgusMainWindow(QMainWindow):
 
         self.theme_menu = QMenu(self.theme_btn)
         self.theme_menu.setObjectName("themeMenu")
+        self.theme_menu.setWindowFlag(Qt.FramelessWindowHint, True)
+        self.theme_menu.setWindowFlag(Qt.NoDropShadowWindowHint, True)
+        self.theme_menu.setAttribute(Qt.WA_TranslucentBackground, True)
         theme_group = QActionGroup(self.theme_menu)
         theme_group.setExclusive(True)
 
@@ -544,6 +551,10 @@ class ArgusMainWindow(QMainWindow):
         self.changes_view.set_theme(resolved)
         self.log_view.set_theme(resolved)
         self._refresh_key_warning()
+        menu_style = self.theme_menu.style()
+        menu_style.unpolish(self.theme_menu)
+        menu_style.polish(self.theme_menu)
+        self.theme_menu.update()
 
     def toggle_theme(self):
         """Toggle between dark and light GUI themes."""

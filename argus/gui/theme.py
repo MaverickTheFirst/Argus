@@ -197,6 +197,10 @@ QFrame#topBar {{
     border-bottom: 1px solid {t["border_subtle"]};
 }}
 
+QWidget#headerGroup {{
+    background: transparent;
+}}
+
 QLabel#appTitle {{
     color: {t["text_bright"]};
     background: transparent;
@@ -262,7 +266,7 @@ QLabel#fieldLabel {{
 QLabel#kpiValue {{
     color: {t["text_detail"]};
     font-size: 18px;
-    font-weight: 700;
+    font-weight: 400;
 }}
 
 QLabel#monoValue {{

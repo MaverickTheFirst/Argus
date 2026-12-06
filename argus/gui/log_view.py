@@ -80,7 +80,7 @@ class LogViewerWidget(QWidget):
         controls.addWidget(self.level_combo)
 
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search audit log entries...")
+        self.search_edit.setPlaceholderText("Search audit log entries")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setMinimumWidth(180)
         self.search_edit.textChanged.connect(self.refresh)

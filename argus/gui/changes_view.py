@@ -129,7 +129,7 @@ class ChangesWidget(QWidget):
         search_row = QHBoxLayout()
         search_row.setContentsMargins(0, 0, 0, 0)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search path or detail...")
+        self.search_edit.setPlaceholderText("Search path or detail")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setMinimumWidth(200)
         self.search_edit.textChanged.connect(self._refresh_table)
