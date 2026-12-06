@@ -1,6 +1,6 @@
 """Modern widget for displaying integrity check banners, category filters, and change rows."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -9,8 +9,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -21,6 +23,82 @@ from ..formatting import safe
 from .theme import get_theme
 
 CATEGORIES = ("All", "Modified", "Added", "Deleted", "Renamed", "Metadata", "Unreadable")
+
+
+class FlowLayout(QLayout):
+    """Responsive left-to-right layout that wraps items onto new rows cleanly."""
+
+    def __init__(self, parent=None, margin=0, spacing=8):
+        super().__init__(parent)
+        self.setContentsMargins(margin, margin, margin, margin)
+        self._spacing = spacing
+        self._items = []
+
+    def __del__(self):
+        while self.takeAt(0) is not None:
+            pass
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, index):
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index):
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self):
+        return Qt.Orientations()
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        size = QSize()
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        left, top, right, bottom = self.getContentsMargins()
+        size += QSize(left + right, top + bottom)
+        return size
+
+    def _do_layout(self, rect, test_only):
+        left, top, right, bottom = self.getContentsMargins()
+        effective = rect.adjusted(left, top, -right, -bottom)
+        x = effective.x()
+        y = effective.y()
+        row_height = 0
+
+        for item in self._items:
+            hint = item.sizeHint()
+            next_x = x + hint.width() + self._spacing
+            if next_x - self._spacing > effective.right() and row_height > 0:
+                x = effective.x()
+                y += row_height + self._spacing
+                next_x = x + hint.width() + self._spacing
+                row_height = 0
+            if not test_only:
+                item.setGeometry(QRect(QPoint(x, y), hint))
+            x = next_x
+            row_height = max(row_height, hint.height())
+
+        return y + row_height - rect.y() + bottom
 
 
 class ChangesWidget(QWidget):
@@ -48,8 +126,17 @@ class ChangesWidget(QWidget):
         banner_layout.addWidget(self.banner_detail)
         layout.addWidget(self.banner)
 
-        filter_row = QHBoxLayout()
-        filter_row.setSpacing(8)
+        search_row = QHBoxLayout()
+        search_row.setContentsMargins(0, 0, 0, 0)
+        self.search_edit = QLineEdit()
+        self.search_edit.setPlaceholderText("Search path or detail...")
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.setMinimumWidth(200)
+        self.search_edit.textChanged.connect(self._refresh_table)
+        search_row.addWidget(self.search_edit, 1)
+        layout.addLayout(search_row)
+
+        chips_row = FlowLayout(spacing=8)
         self._filter_group = QButtonGroup(self)
         self._filter_group.setExclusive(True)
         self._filter_buttons = {}
@@ -57,22 +144,15 @@ class ChangesWidget(QWidget):
             btn = QPushButton(category)
             btn.setCheckable(True)
             btn.setProperty("filterChip", True)
+            btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
             btn.setCursor(Qt.PointingHandCursor)
             if category == "All":
                 btn.setChecked(True)
             btn.clicked.connect(lambda checked=False, c=category: self._set_category(c))
             self._filter_group.addButton(btn)
             self._filter_buttons[category] = btn
-            filter_row.addWidget(btn)
-
-        filter_row.addStretch()
-        self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search path or detail...")
-        self.search_edit.setClearButtonEnabled(True)
-        self.search_edit.setMinimumWidth(230)
-        self.search_edit.textChanged.connect(self._refresh_table)
-        filter_row.addWidget(self.search_edit)
-        layout.addLayout(filter_row)
+            chips_row.addWidget(btn)
+        layout.addLayout(chips_row)
 
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["Category", "Path", "Details"])

@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QSettings, QSize, Qt
 from PySide6.QtGui import QAction, QActionGroup, QFont, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QMainWindow,
     QMenu,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -45,6 +47,97 @@ from .dialogs import InitBaselineDialog
 from .log_view import LogViewerWidget
 from .theme import build_stylesheet, get_theme, resolve_theme_name
 from .workers import TaskWorker
+
+
+class _TopBarLayout(QLayout):
+    """Single-row split header layout that wraps controls onto a second row when narrow."""
+
+    def __init__(self, parent=None, hspacing=16, vspacing=12):
+        super().__init__(parent)
+        self._hspacing = hspacing
+        self._vspacing = vspacing
+        self._items = []
+
+    def __del__(self):
+        while self.takeAt(0) is not None:
+            pass
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, index):
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index):
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self):
+        return Qt.Orientations()
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self):
+        left_m, top_m, right_m, bottom_m = self.getContentsMargins()
+        if len(self._items) < 2:
+            return QSize(left_m + right_m, top_m + bottom_m)
+        brand = self._items[0].sizeHint()
+        controls = self._items[1].sizeHint()
+        return QSize(
+            left_m + brand.width() + self._hspacing + controls.width() + right_m,
+            top_m + max(brand.height(), controls.height()) + bottom_m,
+        )
+
+    def minimumSize(self):
+        left_m, top_m, right_m, bottom_m = self.getContentsMargins()
+        min_w = 0
+        min_h = 0
+        for item in self._items:
+            sz = item.minimumSize()
+            min_w = max(min_w, sz.width())
+            min_h = max(min_h, sz.height())
+        return QSize(left_m + min_w + right_m, top_m + min_h + bottom_m)
+
+    def _do_layout(self, rect, test_only):
+        left_m, top_m, right_m, bottom_m = self.getContentsMargins()
+        effective = rect.adjusted(left_m, top_m, -right_m, -bottom_m)
+        if len(self._items) < 2:
+            return top_m + bottom_m
+
+        brand_item, controls_item = self._items[0], self._items[1]
+        brand_sz = brand_item.sizeHint()
+        controls_sz = controls_item.sizeHint()
+
+        if effective.width() >= brand_sz.width() + self._hspacing + controls_sz.width():
+            row_h = max(brand_sz.height(), controls_sz.height())
+            if not test_only:
+                brand_y = effective.y() + (row_h - brand_sz.height()) // 2
+                controls_y = effective.y() + (row_h - controls_sz.height()) // 2
+                controls_x = effective.right() - controls_sz.width() + 1
+                brand_item.setGeometry(QRect(QPoint(effective.x(), brand_y), brand_sz))
+                controls_item.setGeometry(QRect(QPoint(controls_x, controls_y), controls_sz))
+            return top_m + row_h + bottom_m
+
+        if not test_only:
+            brand_item.setGeometry(QRect(QPoint(effective.x(), effective.y()), brand_sz))
+            controls_x = max(effective.x(), effective.right() - controls_sz.width() + 1)
+            controls_y = effective.y() + brand_sz.height() + self._vspacing
+            controls_item.setGeometry(QRect(QPoint(controls_x, controls_y), controls_sz))
+        return top_m + brand_sz.height() + self._vspacing + controls_sz.height() + bottom_m
 
 
 class ArgusMainWindow(QMainWindow):
@@ -116,12 +209,17 @@ class ArgusMainWindow(QMainWindow):
     def _build_top_bar(self):
         bar = QFrame()
         bar.setObjectName("topBar")
-        layout = QHBoxLayout(bar)
+        layout = _TopBarLayout(bar, hspacing=16, vspacing=12)
         layout.setContentsMargins(24, 16, 24, 16)
-        layout.setSpacing(16)
 
-        logo_widget = create_argus_logo_widget(48, parent=bar)
-        layout.addWidget(logo_widget)
+        brand_widget = QWidget(bar)
+        brand_widget.setStyleSheet("background: transparent;")
+        brand_row = QHBoxLayout(brand_widget)
+        brand_row.setContentsMargins(0, 0, 0, 0)
+        brand_row.setSpacing(16)
+
+        logo_widget = create_argus_logo_widget(48, parent=brand_widget)
+        brand_row.addWidget(logo_widget)
 
         brand_col = QVBoxLayout()
         brand_col.setContentsMargins(0, 0, 0, 0)
@@ -145,31 +243,40 @@ class ArgusMainWindow(QMainWindow):
 
         brand_col.addWidget(self.app_title)
         brand_col.addWidget(self.app_subtitle)
-        layout.addLayout(brand_col)
+        brand_row.addLayout(brand_col)
+        brand_widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        layout.addWidget(brand_widget)
 
-        layout.addStretch()
+        controls_widget = QWidget(bar)
+        controls_widget.setStyleSheet("background: transparent;")
+        right_controls = QHBoxLayout(controls_widget)
+        right_controls.setContentsMargins(0, 0, 0, 0)
+        right_controls.setSpacing(10)
 
         self.init_btn = QPushButton("New Baseline")
         self.init_btn.setObjectName("initButton")
         self.init_btn.setIconSize(QSize(21, 15))
+        self.init_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.init_btn.setCursor(Qt.PointingHandCursor)
         self.init_btn.clicked.connect(self.open_init_dialog)
 
         self.update_btn = QPushButton("Update Baseline")
         self.update_btn.setObjectName("updateButton")
         self.update_btn.setIconSize(QSize(21, 15))
+        self.update_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.update_btn.setCursor(Qt.PointingHandCursor)
         self.update_btn.clicked.connect(lambda: self.start_update(skip_confirm=False))
 
         self.check_btn = QPushButton("Check Integrity")
         self.check_btn.setObjectName("primaryButton")
         self.check_btn.setIconSize(QSize(21, 15))
+        self.check_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.check_btn.setCursor(Qt.PointingHandCursor)
         self.check_btn.clicked.connect(self.start_check)
 
         actions_layout = QHBoxLayout()
         actions_layout.setContentsMargins(0, 0, 0, 0)
-        actions_layout.setSpacing(8)
+        actions_layout.setSpacing(6)
         actions_layout.addWidget(self.init_btn)
         actions_layout.addWidget(self.update_btn)
         actions_layout.addWidget(self.check_btn)
@@ -181,6 +288,7 @@ class ArgusMainWindow(QMainWindow):
         self.theme_btn = QPushButton("Dark")
         self.theme_btn.setObjectName("themeButton")
         self.theme_btn.setIconSize(QSize(20, 15))
+        self.theme_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.theme_btn.setCursor(Qt.PointingHandCursor)
         self.theme_btn.setToolTip("Select color theme")
 
@@ -209,20 +317,17 @@ class ArgusMainWindow(QMainWindow):
         self.theme_menu.addAction(self.system_theme_action)
         self.theme_btn.setMenu(self.theme_menu)
 
-        right_controls = QHBoxLayout()
-        right_controls.setContentsMargins(0, 0, 0, 0)
-        right_controls.setSpacing(12)
         right_controls.addLayout(actions_layout)
         right_controls.addWidget(self.header_divider, 0, Qt.AlignVCenter)
         right_controls.addWidget(self.theme_btn)
-
-        layout.addLayout(right_controls)
+        controls_widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        layout.addWidget(controls_widget)
         return bar
 
     def _build_sidebar(self, baseline_path, key_path, log_path):
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(390)
+        sidebar.setFixedWidth(340)
 
         outer = QVBoxLayout(sidebar)
         outer.setContentsMargins(0, 0, 0, 0)

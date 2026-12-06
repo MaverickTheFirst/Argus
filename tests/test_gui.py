@@ -433,6 +433,52 @@ class TestMainWindowWorkflow(ArgusCase):
         get_app().processEvents()
         self.assertFalse(self.win.isFullScreen())
 
+    def test_windowed_layout_after_fullscreen_does_not_smush_controls(self):
+        self.win.showFullScreen()
+        get_app().processEvents()
+        self.win.toggle_fullscreen()
+        self.win.resize(900, 640)
+        get_app().processEvents()
+
+        # Brand scale remains full-sized while header controls stay unclipped and non-overlapping
+        self.assertEqual(self.win.app_title.font().pointSize(), 25)
+        self.assertEqual(self.win.app_subtitle.font().pointSize(), 11)
+        brand_rect = self.win.app_subtitle.parentWidget().geometry()
+        controls_rect = self.win.init_btn.parentWidget().geometry()
+        self.assertFalse(brand_rect.intersects(controls_rect))
+        control_widgets = [
+            self.win.init_btn,
+            self.win.update_btn,
+            self.win.check_btn,
+            self.win.header_divider,
+            self.win.theme_btn,
+        ]
+        for left, right in zip(control_widgets, control_widgets[1:]):
+            self.assertLessEqual(left.geometry().right(), right.geometry().left())
+        for btn in (self.win.init_btn, self.win.update_btn, self.win.check_btn, self.win.theme_btn):
+            self.assertGreaterEqual(btn.width(), btn.sizeHint().width() - 4)
+
+        # Changes search bar keeps full width while filter chips wrap inside the pane
+        self.assertGreaterEqual(self.win.changes_view.search_edit.width(), 400)
+        for chip in self.win.changes_view._filter_buttons.values():
+            self.assertLessEqual(
+                chip.geometry().right(),
+                self.win.changes_view.width(),
+            )
+            self.assertLess(
+                self.win.changes_view.search_edit.geometry().bottom(),
+                chip.geometry().top(),
+            )
+
+        # Audit log search bar is not crushed by long log file paths
+        self.win.tabs.setCurrentIndex(1)
+        get_app().processEvents()
+        self.assertGreaterEqual(self.win.log_view.search_edit.width(), 180)
+        self.assertGreaterEqual(
+            self.win.log_view.path_label.geometry().top(),
+            self.win.log_view.search_edit.geometry().bottom(),
+        )
+
     def test_exclusions_more_link_expands_and_collapses(self):
         self.write("a.txt")
         self.win.start_init(str(self.tree), self.baseline, self.key)

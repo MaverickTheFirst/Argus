@@ -82,18 +82,21 @@ class LogViewerWidget(QWidget):
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("Search audit log entries...")
         self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.setMinimumWidth(180)
         self.search_edit.textChanged.connect(self.refresh)
         controls.addWidget(self.search_edit, 1)
-
-        self.path_label = QLabel()
-        self.path_label.setObjectName("monoValue")
-        controls.addWidget(self.path_label)
 
         refresh_btn = QPushButton("Refresh")
         refresh_btn.setCursor(Qt.PointingHandCursor)
         refresh_btn.clicked.connect(self.refresh)
         controls.addWidget(refresh_btn)
         layout.addLayout(controls)
+
+        self.path_label = QLabel()
+        self.path_label.setObjectName("monoValue")
+        self.path_label.setWordWrap(True)
+        self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.path_label)
 
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)

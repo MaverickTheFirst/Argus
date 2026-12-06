@@ -356,7 +356,7 @@ QPushButton#linkButton:hover {{
 }}
 
 QPushButton#themeButton {{
-    padding: 8px 25px 8px 12px;
+    padding: 7px 21px 7px 10px;
     background-color: {t["bg_icon_btn"]};
     border: 1px solid {t["border_btn"]};
     border-radius: 7px;
@@ -374,7 +374,7 @@ QPushButton#themeButton:hover, QPushButton#themeButton:open {{
 QPushButton#themeButton::menu-indicator {{
     subcontrol-origin: padding;
     subcontrol-position: right center;
-    right: 9px;
+    right: 8px;
     width: 10px;
 }}
 
@@ -459,7 +459,7 @@ QPushButton#primaryButton {{
     border-radius: 7px;
     color: {hb_check[6]};
     font-size: 13px;
-    padding: 8px 14px;
+    padding: 7px 11px;
 }}
 
 QPushButton#primaryButton:hover {{
@@ -480,7 +480,7 @@ QPushButton#initButton {{
     border-radius: 7px;
     color: {hb_init[6]};
     font-size: 13px;
-    padding: 8px 14px;
+    padding: 7px 11px;
 }}
 
 QPushButton#initButton:hover {{
@@ -501,7 +501,7 @@ QPushButton#updateButton {{
     border-radius: 7px;
     color: {hb_update[6]};
     font-size: 13px;
-    padding: 8px 14px;
+    padding: 7px 11px;
 }}
 
 QPushButton#updateButton:hover {{
