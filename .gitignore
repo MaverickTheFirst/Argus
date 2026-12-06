@@ -3,3 +3,5 @@ argus.key
 argus.log
 __pycache__
 .venv
+WINDOWS_FIXES.md
+WINDOWS_TEST_REPORT.md
