@@ -1,7 +1,6 @@
 # Argus
 
-A file integrity checker for Linux and other Unix-like systems (partial Windows
-support). Snapshot a directory once, then detect modified, added, deleted, and
+A file integrity checker for Linux and other Unix-like systems. Snapshot a directory once, then detect modified, added, deleted, and
 renamed files and permission changes. The snapshot is HMAC-signed, so tampering
 with it is detected. Pure Python 3, no dependencies.
 
